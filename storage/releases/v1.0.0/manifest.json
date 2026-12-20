@@ -1,0 +1,35 @@
+{
+  "manifest_schema_version": 1,
+  "release": {
+    "version": "1.0.0",
+    "status": "draft",
+    "created_at": "2026-12-20T16:33:29.018599+00:00",
+    "description": "First knowledge base release for Damascus Government Assistant"
+  },
+  "source": {
+    "file": "knowledge/services/services-list.js",
+    "format": "javascript-json5",
+    "sha256": "81f8800fc4ca631c3dac452974e3e64385503c1e47aed344865746911c10ac62"
+  },
+  "statistics": {
+    "total_services": 92,
+    "electronic_services": 75,
+    "paper_services": 17,
+    "total_chunks": 701
+  },
+  "embedding": {
+    "provider": "ollama",
+    "model": "bge-m3:latest",
+    "dimensions": 1024
+  },
+  "vector_database": {
+    "provider": "chromadb",
+    "collection": "services_v1",
+    "distance_metric": "cosine",
+    "path": "storage/releases/v1.0.0/chroma"
+  },
+  "chunking": {
+    "max_chunk_chars": 1200,
+    "strategy": "service_sections"
+  }
+}

@@ -1,4 +1,19 @@
-fastapi
-uvicorn
-chromadb
-httpx
+
+# API
+fastapi==0.115.0
+uvicorn==0.30.6
+
+# HTTP client
+httpx==0.29.0
+
+# Vector database
+chromadb==1.5.9
+
+# Data loading
+json5==0.17.3
+
+# Environment configuration
+python-dotenv==1.2.3
+
+# Data validation
+pydantic==2.14.4

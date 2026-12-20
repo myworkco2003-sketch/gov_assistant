@@ -1,5 +1,26 @@
-venv/
-db/
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Python
 __pycache__/
-answers.txt
-unanswered.log
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+venv/
+.venv/
+
+# Local logs
+logs/*.log
+
+# Generated vector databases
+storage/releases/*/chroma/
+storage/chroma/
+
+# IDE
+.vscode/
+.idea/

@@ -1,0 +1,290 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>المساعد الحكومي - محافظة دمشق</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Tahoma, Arial, sans-serif;
+            background: #f5f6f4;
+            color: #24332f;
+        }
+
+        header {
+            background: #064239;
+            color: white;
+            padding: 22px 30px;
+        }
+
+        header h1 {
+            margin: 0 0 8px;
+            font-size: 23px;
+        }
+
+        header p {
+            margin: 0;
+            color: #d5e5df;
+            font-size: 14px;
+        }
+
+        main {
+            max-width: 850px;
+            margin: 35px auto;
+            padding: 0 18px;
+        }
+
+        .chat-box {
+            background: white;
+            border: 1px solid #e1e7e3;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 4px 18px #00000008;
+        }
+
+        .chat-box h2 {
+            margin-top: 0;
+            font-size: 19px;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 110px;
+            resize: vertical;
+            padding: 15px;
+            border: 1px solid #cbd6d0;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 15px;
+            outline: none;
+            line-height: 1.8;
+        }
+
+        textarea:focus {
+            border-color: #3a6962;
+        }
+
+        button {
+            margin-top: 14px;
+            background: #064239;
+            color: white;
+            border: none;
+            padding: 12px 28px;
+            border-radius: 7px;
+            font-family: inherit;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #3a6962;
+        }
+
+        button:disabled {
+            opacity: .6;
+            cursor: not-allowed;
+        }
+
+        .result {
+            margin-top: 25px;
+            display: none;
+        }
+
+        .answer {
+            background: #f8faf8;
+            border-right: 4px solid #3a6962;
+            padding: 18px;
+            border-radius: 7px;
+            line-height: 2;
+            white-space: pre-wrap;
+        }
+
+        .sources {
+            margin-top: 22px;
+        }
+
+        .source {
+            background: white;
+            border: 1px solid #e1e7e3;
+            padding: 13px;
+            border-radius: 7px;
+            margin-top: 10px;
+            font-size: 14px;
+            line-height: 1.8;
+        }
+
+        .tag {
+            display: inline-block;
+            background: #e6f0eb;
+            color: #064239;
+            padding: 3px 9px;
+            border-radius: 5px;
+            font-size: 12px;
+            margin-right: 5px;
+        }
+
+        .status {
+            margin-top: 15px;
+            color: #65736d;
+            font-size: 13px;
+        }
+
+        .error {
+            color: #b42318;
+            background: #fff1f0;
+            padding: 12px;
+            border-radius: 7px;
+        }
+
+        @media (max-width: 600px) {
+            header {
+                padding: 18px;
+            }
+
+            main {
+                margin-top: 20px;
+            }
+
+            .chat-box {
+                padding: 17px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>المساعد الحكومي الذكي</h1>
+    <p>محافظة دمشق - اسأل عن الخدمات والمعاملات الحكومية</p>
+</header>
+
+<main>
+    <section class="chat-box">
+        <h2>كيف يمكنني مساعدتك؟</h2>
+
+        <textarea
+            id="question"
+            placeholder="مثلاً: كيف أحصل على بيان ملكية من الفهرس الهجائي؟"
+        ></textarea>
+
+        <button id="sendButton" onclick="sendQuestion()">
+            إرسال السؤال
+        </button>
+
+        <div class="status" id="status"></div>
+
+        <section class="result" id="result">
+            <h3>إجابة المساعد</h3>
+            <div class="answer" id="answer"></div>
+
+            <div class="sources">
+                <h3>المصادر المسترجعة</h3>
+                <div id="sourcesList"></div>
+            </div>
+        </section>
+    </section>
+</main>
+
+<script>
+    async function sendQuestion() {
+        const input = document.getElementById("question");
+        const button = document.getElementById("sendButton");
+        const status = document.getElementById("status");
+        const result = document.getElementById("result");
+        const answer = document.getElementById("answer");
+        const sourcesList = document.getElementById("sourcesList");
+
+        const message = input.value.trim();
+
+        if (!message) {
+            status.textContent = "يرجى كتابة السؤال أولاً.";
+            return;
+        }
+
+        button.disabled = true;
+        button.textContent = "جاري التفكير...";
+        status.textContent = "يتم البحث في قاعدة المعرفة وتوليد الإجابة...";
+        result.style.display = "none";
+
+        try {
+            const response = await fetch("/api/chat", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    message: message,
+                    history: []
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.detail || "حدث خطأ أثناء الاتصال بالخادم."
+                );
+            }
+
+            answer.textContent = data.answer || "لم يتم إرجاع إجابة.";
+
+            sourcesList.innerHTML = "";
+
+            if (data.sources && data.sources.length > 0) {
+                data.sources.forEach(source => {
+                    const item = document.createElement("div");
+                    item.className = "source";
+
+                    const name = document.createElement("strong");
+                    name.textContent = source.service || "خدمة حكومية";
+
+                    const type = document.createElement("span");
+                    type.className = "tag";
+                    type.textContent = source.kind || "غير محدد";
+
+                    item.appendChild(name);
+                    item.appendChild(document.createElement("br"));
+                    item.appendChild(type);
+
+                    sourcesList.appendChild(item);
+                });
+            } else {
+                sourcesList.textContent = "لا توجد مصادر مسترجعة.";
+            }
+
+            result.style.display = "block";
+            status.textContent = data.answered
+                ? "تمت الإجابة."
+                : "لم تتوفر معلومات كافية للإجابة.";
+
+        } catch (error) {
+            status.innerHTML = "";
+            const messageBox = document.createElement("div");
+            messageBox.className = "error";
+            messageBox.textContent = error.message;
+            status.appendChild(messageBox);
+
+        } finally {
+            button.disabled = false;
+            button.textContent = "إرسال السؤال";
+        }
+    }
+
+    document.getElementById("question").addEventListener("keydown", event => {
+        if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            sendQuestion();
+        }
+    });
+</script>
+
+</body>
+</html>
