@@ -28,3 +28,5 @@ class ChatRequest(BaseModel):
         default_factory=list,
         max_length=MAX_HISTORY_LENGTH,
     )
+        # الخدمة التي ظهرت في الرد السابق (لأسئلة المتابعة مثل: وكم الرسوم؟)
+    service_id: int | None = Field(default=None, ge=0)

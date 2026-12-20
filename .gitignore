@@ -24,3 +24,5 @@ storage/chroma/
 # IDE
 .vscode/
 .idea/
+answers.txt
+unanswered.log

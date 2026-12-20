@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تجربة المساعد - بدون مودل</title>
+<style>
+  body{font-family:system-ui,Tahoma,sans-serif;margin:0;background:#f4f5f7;color:#222}
+  .wrap{max-width:760px;margin:0 auto;padding:12px}
+  h1{font-size:18px;margin:8px 0}
+  .box{background:#fff;border-radius:10px;padding:10px;margin-bottom:10px;box-shadow:0 1px 3px #0002}
+  input,button,select{font:inherit}
+  #q{width:100%;box-sizing:border-box;padding:8px;border:1px solid #ccc;border-radius:8px}
+  #list{max-height:200px;overflow:auto;margin-top:6px}
+  .svc{display:block;width:100%;text-align:right;padding:6px 8px;border:0;border-bottom:1px solid #eee;background:none;cursor:pointer}
+  .svc:hover{background:#eef3ff}
+  #log{height:340px;overflow:auto}
+  .msg{margin:6px 0;padding:8px 10px;border-radius:10px;max-width:90%;white-space:normal;line-height:1.7}
+  .u{background:#dbeafe;margin-right:auto}
+  .b{background:#f1f5f9}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .chip{border:1px solid #2563eb;color:#2563eb;background:#fff;border-radius:16px;padding:3px 10px;cursor:pointer}
+  .row{display:flex;gap:6px;margin-top:8px}
+  .row input{flex:1;padding:8px;border:1px solid #ccc;border-radius:8px}
+  .row button{padding:8px 14px;border:0;border-radius:8px;background:#2563eb;color:#fff;cursor:pointer}
+  small{color:#666}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>مساعد البوابة (نسخة تجريبية بدون مودل)</h1>
+
+  <div class="box">
+    <small>اختر خدمة من القائمة (بدون أي مودل):</small>
+    <input id="q" placeholder="ابحث باسم الخدمة...">
+    <div id="list"></div>
+  </div>
+
+  <div class="box">
+    <div id="log"></div>
+    <div class="row">
+      <input id="msg" placeholder="اكتب سؤالك...">
+      <button id="send">إرسال</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let services = [];
+let lastServiceId = null;
+const log = document.getElementById("log");
+
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function fmt(s){return esc(s).replace(/\*\*(.*?)\*\*/g,"<strong>$1</strong>").replace(/\n/g,"<br>")}
+
+function addMsg(html, cls){
+  const d = document.createElement("div");
+  d.className = "msg " + cls;
+  d.innerHTML = html;
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+  return d;
+}
+
+function showBot(r){
+  const d = addMsg(fmt(r.answer), "b");
+  if(r.service_id !== null && r.service_id !== undefined) lastServiceId = r.service_id;
+  if(r.suggestions && r.suggestions.length){
+    const c = document.createElement("div");
+    c.className = "chips";
+    r.suggestions.forEach(s => {
+      const b = document.createElement("button");
+      b.className = "chip";
+      b.textContent = s.label;
+      b.onclick = () => openSection(s.service_id, s.section, s.label);
+      c.appendChild(b);
+    });
+    d.appendChild(c);
+  }
+}
+
+async function openSection(id, section, label){
+  addMsg(esc(label), "u");
+  const res = await fetch(`/api/services/${id}/sections/${section}`);
+  showBot(await res.json());
+}
+
+async function send(){
+  const input = document.getElementById("msg");
+  const text = input.value.trim();
+  if(!text) return;
+  input.value = "";
+  addMsg(esc(text), "u");
+  const t0 = performance.now();
+  try{
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({message: text, service_id: lastServiceId})
+    });
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.detail || res.status);
+    showBot(data);
+    console.log("ms:", Math.round(performance.now() - t0), data.debug || "");
+  }catch(e){
+    addMsg("حدث خطأ: " + esc(String(e.message || e)), "b");
+  }
+}
+
+function renderList(filter){
+  const box = document.getElementById("list");
+  box.innerHTML = "";
+  services.filter(s => !filter || s.name.includes(filter)).forEach(s => {
+    const b = document.createElement("button");
+    b.className = "svc";
+    b.textContent = s.name + " (" + s.kind + ")";
+    b.onclick = () => openSection(s.id, "description", s.name);
+    box.appendChild(b);
+  });
+}
+
+document.getElementById("send").onclick = send;
+document.getElementById("msg").addEventListener("keydown", e => { if(e.key === "Enter") send(); });
+document.getElementById("q").addEventListener("input", e => renderList(e.target.value.trim()));
+
+fetch("/api/services").then(r => r.json()).then(d => { services = d; renderList(""); });
+addMsg("مرحباً! اختر خدمة من القائمة أو اكتب سؤالك.", "b");
+</script>
+</body>
+</html>

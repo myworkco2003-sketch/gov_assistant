@@ -168,5 +168,18 @@ if SRC_MARGIN < 0:
 if not KNOWLEDGE_RELEASE:
     raise ValueError("KNOWLEDGE_RELEASE cannot be empty.")
 
+# =========================================================
+# Direct answers (no LLM)
+# =========================================================
 
+SEARCH_K = int(os.getenv("SEARCH_K", "8"))
+
+# فرق مسافة أصغر من هذا بين أقرب خدمتين = السؤال غامض فنسأل المواطن
+AMBIGUITY_MARGIN = float(os.getenv("AMBIGUITY_MARGIN", "0.04"))
+
+# إذا كانت المسافة أكبر من هذا، لا نقبل الخدمة إلا إذا شاركتنا كلمة من السؤال
+GROUNDING_DISTANCE = float(os.getenv("GROUNDING_DISTANCE", "0.40"))
+
+CACHE_TTL_SECONDS = int(os.getenv("CACHE_TTL_SECONDS", "3600"))
+CACHE_MAX_ITEMS = int(os.getenv("CACHE_MAX_ITEMS", "2000"))
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
