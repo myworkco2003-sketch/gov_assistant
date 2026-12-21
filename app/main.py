@@ -1,13 +1,24 @@
-
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
-from app.api.chat import router, chat_service
-from app.core.config import ALLOWED_ORIGINS
-from pathlib import Path
 from fastapi.staticfiles import StaticFiles
+
+from app.api.chat import chat_service, router
+from app.core.config import ALLOWED_ORIGINS, APP_ENV, BASE_DIR, LOG_LEVEL
+
+
+logging.basicConfig(
+    level=getattr(logging, LOG_LEVEL, logging.INFO),
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+
+# httpx يسجّل كل طلب إلى Ollama على مستوى INFO: نخفضه لتقليل الضجيج
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+IS_PRODUCTION = APP_ENV == "production"
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -21,6 +32,9 @@ app = FastAPI(
     description="المساعد الذكي لخدمات محافظة دمشق",
     version="2.0.0",
     lifespan=lifespan,
+    docs_url=None if IS_PRODUCTION else "/docs",
+    redoc_url=None if IS_PRODUCTION else "/redoc",
+    openapi_url=None if IS_PRODUCTION else "/openapi.json",
 )
 
 
@@ -50,16 +64,18 @@ async def health():
         "status": "healthy",
     }
 
-BASE_DIR = Path(__file__).resolve().parents[1]
 
-app.mount(
-    "/test",
-    StaticFiles(directory=BASE_DIR / "static", html=True),
-    name="test-ui"
-)
-
+# الويدجت: يُقدَّم في كل البيئات
 app.mount(
     "/widget",
     StaticFiles(directory=BASE_DIR / "static" / "widget"),
     name="widget",
 )
+
+# واجهات التجربة: للتطوير فقط
+if not IS_PRODUCTION:
+    app.mount(
+        "/test",
+        StaticFiles(directory=BASE_DIR / "static", html=True),
+        name="test-ui",
+    )

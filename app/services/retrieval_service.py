@@ -4,8 +4,7 @@ from pathlib import Path
 
 import chromadb
 
-from app.core.config import BASE_DIR, TOP_K, KNOWLEDGE_MANIFEST_PATH, KNOWLEDGE_RELEASE
-
+from app.core.config import BASE_DIR, KNOWLEDGE_MANIFEST_PATH, KNOWLEDGE_RELEASE
 
 class RetrievalService:
     def __init__(self):
@@ -64,7 +63,7 @@ class RetrievalService:
     def search(
         self,
         query_embedding: list[float],
-        top_k: int | None = None,
+        top_k: int,
     ) -> list[dict]:
 
         if not query_embedding:
@@ -77,10 +76,7 @@ class RetrievalService:
 
         results = self.collection.query(
             query_embeddings=[query_embedding],
-            n_results=min(
-                top_k or TOP_K,
-                total,
-            ),
+            n_results=min(top_k, total),
             include=[
                 "documents",
                 "metadatas",

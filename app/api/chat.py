@@ -21,11 +21,8 @@ read_limiter = RateLimiter(RATE_LIMIT_READ_PER_MINUTE)
 @router.post("/chat", dependencies=[Depends(chat_limiter)])
 async def chat(request: ChatRequest):
     try:
-        history = [turn.model_dump() for turn in request.history]
-
         return await chat_service.answer(
             message=request.message,
-            history=history,
             service_id=request.service_id,
         )
 

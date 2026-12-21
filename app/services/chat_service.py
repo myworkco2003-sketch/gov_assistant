@@ -60,7 +60,6 @@ class ChatService:
     async def answer(
         self,
         message: str,
-        history: list[dict] | None = None,
         service_id: int | None = None,
     ) -> dict:
         key = normalize_ar(message)

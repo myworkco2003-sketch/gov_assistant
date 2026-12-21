@@ -163,7 +163,6 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 | `3` | `chat_service.py` ← `intents[:3]` | أقصى عدد أقسام بجواب واحد |
 | `500` | `schemas/chat.py` | أقصى طول للسؤال |
 
-المتغيرات `CHAT_MODEL` و`LLM_TIMEOUT` و`NUM_CTX` و`TOP_K` و`SRC_MARGIN` و`FOLLOWUP_MAX_DISTANCE` غير مستخدمة حاليًا.
 
 ---
 

@@ -1,17 +1,17 @@
 import httpx
 
 from app.core.config import (
-    OLLAMA_URL,
-    OLLAMA_USERNAME,
-    OLLAMA_PASSWORD,
-    CHAT_MODEL,
     EMBED_MODEL,
     LLM_TIMEOUT,
-    NUM_CTX,
+    OLLAMA_PASSWORD,
+    OLLAMA_URL,
+    OLLAMA_USERNAME,
 )
 
 
 class OllamaService:
+    """الاتصال بـ Ollama. نستخدمه فقط لتحويل النصوص إلى embeddings."""
+
     def __init__(self):
         auth = None
 
@@ -51,29 +51,6 @@ class OllamaService:
             )
 
         return embeddings
-
-    async def chat(
-        self,
-        messages: list[dict[str, str]],
-    ) -> str:
-        response = await self.client.post(
-            "/api/chat",
-            json={
-                "model": CHAT_MODEL,
-                "messages": messages,
-                "stream": False,
-                "options": {
-                    "temperature": 0.1,
-                    "num_ctx": NUM_CTX,
-                },
-            },
-        )
-
-        response.raise_for_status()
-
-        data = response.json()
-
-        return data.get("message", {}).get("content", "").strip()
 
     async def close(self):
         await self.client.aclose()
