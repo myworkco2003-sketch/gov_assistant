@@ -1,7 +1,7 @@
 # Environment variables
 .env
 .env.*
-!.env.example
+.env.example
 
 # Python
 __pycache__/
@@ -26,3 +26,5 @@ storage/chroma/
 .idea/
 answers.txt
 unanswered.log
+
+calib.txt

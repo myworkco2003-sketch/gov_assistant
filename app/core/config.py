@@ -180,6 +180,13 @@ AMBIGUITY_MARGIN = float(os.getenv("AMBIGUITY_MARGIN", "0.04"))
 # إذا كانت المسافة أكبر من هذا، لا نقبل الخدمة إلا إذا شاركتنا كلمة من السؤال
 GROUNDING_DISTANCE = float(os.getenv("GROUNDING_DISTANCE", "0.40"))
 
+# حد الطلبات لكل عنوان IP في الدقيقة (0 = تعطيل)
+RATE_LIMIT_CHAT_PER_MINUTE = int(os.getenv("RATE_LIMIT_CHAT_PER_MINUTE", "30"))
+RATE_LIMIT_READ_PER_MINUTE = int(os.getenv("RATE_LIMIT_READ_PER_MINUTE", "120"))
+
+# فعّله فقط إذا كان التطبيق خلف nginx/proxy يضبط X-Forwarded-For
+TRUST_PROXY = os.getenv("TRUST_PROXY", "false").strip().lower() in {"1", "true", "yes", "on"}
+
 CACHE_TTL_SECONDS = int(os.getenv("CACHE_TTL_SECONDS", "3600"))
 CACHE_MAX_ITEMS = int(os.getenv("CACHE_MAX_ITEMS", "2000"))
 LOGS_DIR.mkdir(parents=True, exist_ok=True)

@@ -57,3 +57,9 @@ app.mount(
     StaticFiles(directory=BASE_DIR / "static", html=True),
     name="test-ui"
 )
+
+app.mount(
+    "/widget",
+    StaticFiles(directory=BASE_DIR / "static" / "widget"),
+    name="widget",
+)

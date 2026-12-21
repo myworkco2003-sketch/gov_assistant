@@ -1,7 +1,9 @@
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
+from app.core.config import RATE_LIMIT_CHAT_PER_MINUTE, RATE_LIMIT_READ_PER_MINUTE
+from app.core.ratelimit import RateLimiter
 from app.schemas.chat import ChatRequest
 from app.services.chat_service import ChatService
 
@@ -12,8 +14,11 @@ router = APIRouter(prefix="/api", tags=["Chat"])
 
 chat_service = ChatService()
 
+chat_limiter = RateLimiter(RATE_LIMIT_CHAT_PER_MINUTE)
+read_limiter = RateLimiter(RATE_LIMIT_READ_PER_MINUTE)
 
-@router.post("/chat")
+
+@router.post("/chat", dependencies=[Depends(chat_limiter)])
 async def chat(request: ChatRequest):
     try:
         history = [turn.model_dump() for turn in request.history]
@@ -33,12 +38,15 @@ async def chat(request: ChatRequest):
         )
 
 
-@router.get("/services")
+@router.get("/services", dependencies=[Depends(read_limiter)])
 async def list_services():
     return chat_service.list_services()
 
 
-@router.get("/services/{service_id}/sections/{section}")
+@router.get(
+    "/services/{service_id}/sections/{section}",
+    dependencies=[Depends(read_limiter)],
+)
 async def service_section(service_id: int, section: str):
     result = chat_service.section_answer(service_id, section)
 
