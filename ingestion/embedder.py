@@ -6,7 +6,9 @@ from app.core.config import (
     EMBEDDING_DIMENSIONS,
     EMBED_MODEL,
     LLM_TIMEOUT,
+    OLLAMA_PASSWORD,
     OLLAMA_URL,
+    OLLAMA_USERNAME,
 )
 
 
@@ -24,7 +26,11 @@ def embed_texts(
         raise ValueError("batch_size يجب أن يكون أكبر من صفر.")
 
     all_embeddings = []
-    with httpx.Client(base_url=OLLAMA_URL, timeout=LLM_TIMEOUT) as client:
+    auth = None
+    if OLLAMA_USERNAME and OLLAMA_PASSWORD:
+        auth = httpx.BasicAuth(username=OLLAMA_USERNAME, password=OLLAMA_PASSWORD)
+
+    with httpx.Client(base_url=OLLAMA_URL, timeout=LLM_TIMEOUT, auth=auth) as client:
         total_batches = (len(texts) + batch_size - 1) // batch_size
         for start in range(0, len(texts), batch_size):
             batch = texts[start:start + batch_size]
