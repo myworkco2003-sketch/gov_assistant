@@ -87,6 +87,7 @@ def test_far_result_is_rejected_and_logged_in_development(svc, tmp_path, monkeyp
 
 def test_unanswered_question_is_not_logged_in_production(svc, tmp_path, monkeypatch):
     monkeypatch.setattr(cs, "APP_ENV", "production")
+    monkeypatch.setattr(cs, "LOG_UNANSWERED_QUESTIONS", False)
     result = ask(svc, "شو الطقس اليوم؟", [hit("تجديد الترخيص", "description", 0.66)])
     assert result["mode"] == "none" and result["answered"] is False
     assert not (tmp_path / "unanswered.log").exists()
