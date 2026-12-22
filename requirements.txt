@@ -1,13 +1,12 @@
-
 # API
 fastapi==0.115.0
 uvicorn==0.30.6
 
-# HTTP client
-httpx==0.29.0
-
 # Vector database
 chromadb==1.5.9
+
+# Local ONNX embeddings (no Ollama service required)
+fastembed==0.10.0
 
 # Data loading
 json5==0.17.3
@@ -17,3 +16,7 @@ python-dotenv==1.2.3
 
 # Data validation
 pydantic==2.14.4
+
+# Tests
+pytest==8.3.5
+httpx==0.29.0
