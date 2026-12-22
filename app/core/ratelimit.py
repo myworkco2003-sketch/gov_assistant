@@ -14,16 +14,13 @@ def client_ip(request: Request) -> str:
     if TRUST_PROXY:
         forwarded = request.headers.get("x-forwarded-for", "")
         if forwarded:
-            # Proxies append the connecting peer to the right-hand side.
-            # Ignore malformed/empty values instead of collapsing clients into one bucket.
-            for candidate in reversed(forwarded.split(",")):
-                candidate = candidate.strip()
-                if not candidate:
-                    continue
-                try:
-                    return str(ipaddress.ip_address(candidate))
-                except ValueError:
-                    continue
+            # The trusted proxy must append the connecting peer as the rightmost value.
+            candidate = forwarded.split(",")[-1].strip()
+            try:
+                return str(ipaddress.ip_address(candidate))
+            except ValueError:
+                # Never fall back to a client-controlled value farther left in the chain.
+                pass
 
     return remote_ip
 
