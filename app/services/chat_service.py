@@ -94,7 +94,7 @@ class ChatService:
             if not embeddings:
                 raise RuntimeError("لم يتم إنشاء embedding للسؤال.")
 
-            found = self.retrieval.search(embeddings[0], top_k=SEARCH_K)
+            found = self.retrieval.search(embeddings[0], top_k=SEARCH_K, query_text=message)
             ranked = self._rank_services(found)
             best_idx, best_item = ranked[0] if ranked else (None, None)
             best_distance = best_item["distance"] if best_item else None
