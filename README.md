@@ -380,3 +380,16 @@ WantedBy=multi-user.target
 - الإصدار القديم 1.0.0 لا يُحذف ولا يُعدّل.
 
 راجع `docs/FASTEMBED_MIGRATION.md` لتعليمات البناء والاختبار. الإصدار 1.1.0 يبقى draft حتى تنفيذ المعايرة اليدوية واختبارات التكامل على بيئة فعلية.
+
+
+---
+
+## FastEmbed migration (release 1.1.0)
+
+مسار الترحيل موجود في الفرع `refactor/fastembed-hybrid-retrieval`:
+- FastEmbed بدل Ollama، باستخدام نموذج multilingual dense بأبعاد 384.
+- ChromaDB مستمر، مع BM25 كإشارة lexical إضافية.
+- فحص SHA-256 للمصدر وتوافق النموذج وأبعاد الفهرس عند بدء التشغيل.
+- الإصدار القديم 1.0.0 محفوظ دون تعديل.
+
+راجع `docs/FASTEMBED_MIGRATION.md` للتشغيل والاختبار. الإصدار 1.1.0 يبقى draft حتى تنفيذ المعايرة واختبارات التكامل على بيئة فعلية.
