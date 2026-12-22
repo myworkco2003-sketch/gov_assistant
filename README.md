@@ -226,7 +226,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 **تعديل خدمة موجودة أو إضافة خدمة:**
 1. عدّل `knowledge/services/services-list.js`، وأضف الخدمات الجديدة في آخر الملف حتى لا تتغير أرقام السجلات الحالية.
-2. لا تحذف أو تكتب فوق فهرس إصدار موجود، حتى لو كان `draft`. أنشئ مجلد إصدار جديدًا وانسخ إليه `manifest.json)، ثم حدّث `release.version` واسم `vector_database.collection` ومسار `vector_database.path`.
+2. لا تحذف أو تكتب فوق فهرس إصدار موجود، حتى لو كان `draft`. أنشئ مجلد إصدار جديدًا وانسخ إليه `manifest.json`، ثم حدّث `release.version` واسم `vector_database.collection` ومسار `vector_database.path`.
 3. شغّل `python -m scripts.rebuild_index --version <new-version>`. يتحقق السكربت من مزود ونموذج embedding وأبعاد المتجهات، ولا يسمح بالكتابة فوق بيانات موجودة.
 4. غيّر `KNOWLEDGE_RELEASE` إلى الإصدار الجديد بعد اكتمال البناء والتحقق، ثم أعد تشغيل التطبيق.
 5. شغّل مجموعة التقييم على الخادم: `python -X utf8 -m scripts.eval`.
@@ -262,7 +262,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 ## 10. الصيانة الدورية
 
 - **أسبوعيًا:** راجع `logs/unanswered.log`. كل سؤال بلا جواب هو معلومة ناقصة أو صياغة غير مفهومة. أضف المحتوى أو الكلمات المفتاحية في `app/core/text.py`.
-- **بعد أي تعديل:** أعد البناء وشغّل `calibrate.py`.
+- **بعد أي تعديل:** أعد البناء وشغّل `scripts/eval.py`.
 - **السجلات تحتوي نصوص المواطنين**، وقد يكتبون بيانات شخصية: احمِ المجلد وامسحه دوريًا.
 - **كلمات أو لهجات جديدة لا تُفهم قسمًا:** أضفها إلى قوائم الأقسام في `app/core/text.py` (`_INTENTS`) أو إلى `_STOP_RAW`.
 
