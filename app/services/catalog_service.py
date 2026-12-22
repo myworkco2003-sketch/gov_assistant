@@ -102,6 +102,9 @@ class CatalogService:
                 for field, label in PLACE_FIELDS
                 if str(service.get(field, "")).strip()
             ]
+            description = str(service.get("description", "")).strip()
+            if lines and "ستتوفر" in description:
+                lines.append(f"ملاحظة حول الإتاحة: {description}")
             return "\n".join(lines) or None
 
         field = SIMPLE_FIELDS.get(key)
