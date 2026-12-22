@@ -1,4 +1,7 @@
+import asyncio
+
 from app.api import chat as api_chat
+from app.main import RequestSecurityMiddleware
 from tests.conftest import hit
 
 
@@ -114,3 +117,38 @@ def test_api_request_body_limit_rejects_oversized_content_length(client):
     assert response.status_code == 413
     assert response.json() == {"detail": "Request body too large"}
     assert response.headers["x-content-type-options"] == "nosniff"
+
+
+
+def test_api_body_limit_enforces_streamed_size_without_content_length():
+    async def run():
+        received = [
+            {"type": "http.request", "body": b"123456", "more_body": True},
+            {"type": "http.request", "body": b"78901", "more_body": False},
+        ]
+        sent = []
+
+        async def receive():
+            return received.pop(0)
+
+        async def send(message):
+            sent.append(message)
+
+        async def app(scope, receive, send):
+            raise AssertionError("Oversized request must not reach the application")
+
+        middleware = RequestSecurityMiddleware(app, max_body_bytes=10)
+        await middleware(
+            {
+                "type": "http",
+                "method": "POST",
+                "path": "/api/chat",
+                "headers": [(b"content-type", b"application/json")],
+            },
+            receive,
+            send,
+        )
+        assert sent[0]["status"] == 413
+        assert sent[1]["body"] == b'{"detail":"Request body too large"}'
+
+    asyncio.run(run())
