@@ -130,10 +130,11 @@ class ChatService:
                 "mode": "none",
                 "answered": False,
             }
-            self.cache.set(key, result)
-            return self._with_debug(
+            response = self._with_debug(
                 result, best_distance, best_idx, name_idx, intents, used_context
             )
+            self.cache.set(key, response)
+            return response
 
         if intents:
             sections = intents[:3]
@@ -144,12 +145,13 @@ class ChatService:
             sections = ["description"]
 
         result = self._build_direct(chosen, sections)
-        if not used_context:
-            self.cache.set(key, result)
-
-        return self._with_debug(
+        response = self._with_debug(
             result, best_distance, best_idx, name_idx, intents, used_context
         )
+        if not used_context:
+            self.cache.set(key, response)
+
+        return response
 
     def _rank_services(self, found: list[dict]) -> list[tuple[int, dict]]:
         """أفضل نتيجة لكل خدمة، مرتبة من الأقرب للأبعد."""
