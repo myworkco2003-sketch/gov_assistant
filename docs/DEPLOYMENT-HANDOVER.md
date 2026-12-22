@@ -1,70 +1,70 @@
-# Gov Assistant — Deployment & Handover Guide
+# Gov Assistant — دليل التسليم والتثبيت والتشغيل
 
-**Audience:** Server / Infrastructure / IT team  
-**Application:** Damascus Government Assistant (Gov Assistant)  
-**Knowledge release in repository:** 1.0.0  
-**Status:** Handover baseline. Final sizing and production settings must be confirmed on the allocated server.
+**الجهة المستهدفة:** فريق الخوادم والبنية التحتية وتقنية المعلومات  
+**اسم التطبيق:** المساعد الحكومي لمحافظة دمشق (Gov Assistant)  
+**إصدار قاعدة المعرفة الموجود في المستودع:** 1.0.0  
+**حالة الدليل:** دليل تسليم أولي. يجب تأكيد مواصفات الخادم وإعدادات الإنتاج النهائية بعد تحديد الخادم المستهدف.
 
 ---
 
-## 1. Purpose
+## 1. نبذة عن المشروع
 
-Gov Assistant is an API and embeddable web widget that answers citizens' questions about Damascus Governorate services using a curated knowledge base.
+Gov Assistant هو تطبيق يوفر واجهة برمجية (API) وواجهة محادثة قابلة للتضمين في موقع إلكتروني، ويجيب عن أسئلة المواطنين المتعلقة بخدمات محافظة دمشق بالاعتماد على قاعدة معرفة منظّمة ومُعدّة مسبقاً.
 
-The application retrieves service information; it does not use a generative LLM to compose free-form answers. Ollama is used to create embeddings with BGE-M3. Responses are assembled from the original service records and retrieved sections.
+التطبيق لا يعتمد على نموذج لغوي توليدي لكتابة إجابات حرة؛ بل يسترجع المعلومات من بيانات الخدمات المعتمدة. تُستخدم Ollama لتوليد المتجهات الرقمية للنصوص (Embeddings) بواسطة نموذج BGE-M3، ثم تُبنى الإجابات اعتماداً على بيانات الخدمات والمقاطع المسترجعة منها.
 
-This guide describes the components, server requirements, deployment, configuration, operations, security, backup, updates and acceptance checks.
+يوضح هذا الدليل مكونات النظام، ومتطلبات الخادم، وخطوات التثبيت والتشغيل، والإعدادات، والأمان، والنسخ الاحتياطي، والتحديث، واختبارات الاستلام.
 
-## 2. Architecture
+## 2. بنية النظام وآلية العمل
 
-Request flow:
+تسير معالجة السؤال وفق الخطوات التالية:
 
-1. A website or widget sends a question to FastAPI at POST /api/chat.
-2. The API normalizes the question and checks the in-process response cache.
-3. Exact service-name matches and eligible follow-up questions may use a fast path.
-4. Otherwise, the application requests a 1024-dimensional embedding from Ollama using BGE-M3.
-5. ChromaDB performs dense vector retrieval. BM25 provides a limited lexical signal to improve candidate ranking.
-6. The application checks relevance, grounding and ambiguity.
-7. It returns source-grounded service information, a clarification request, or an out-of-scope response.
+1. يرسل الموقع الإلكتروني أو واجهة المحادثة سؤال المستخدم إلى FastAPI عبر المسار POST /api/chat.
+2. يعالج التطبيق صياغة السؤال ويتحقق من وجود إجابة محفوظة في ذاكرة التخزين المؤقت داخل العملية.
+3. قد تُعالج مطابقة اسم الخدمة الكامل وبعض أسئلة المتابعة المؤهلة عبر مسارات سريعة.
+4. عند الحاجة، يرسل التطبيق السؤال إلى Ollama للحصول على تمثيل رقمي بطول 1024 بُعداً باستخدام BGE-M3.
+5. تنفذ ChromaDB البحث الدلالي باستخدام المتجهات، وتُستخدم BM25 كإشارة لغوية مساعدة ومحدودة لتحسين ترتيب النتائج المرشحة.
+6. يتحقق التطبيق من صلة النتائج بالسؤال ومن كفاية الاستناد إلى المصادر ومن وجود التباس.
+7. يعيد معلومات مستندة إلى بيانات الخدمات، أو يطلب توضيحاً، أو يوضح أن السؤال خارج نطاق المعرفة المتاحة.
 
-| Component | Role | Required |
+| المكوّن | الوظيفة | الحاجة إليه |
 |---|---|---|
-| Python 3.11 | Application runtime | Yes |
-| FastAPI + Uvicorn | HTTP API and ASGI server | Yes |
-| Ollama | Local embedding inference endpoint | Yes |
-| BGE-M3 | Embedding model served by Ollama | Yes |
-| ChromaDB | Persistent vector index | Yes |
-| BM25 in application | Lexical retrieval signal | Yes |
-| Nginx or approved reverse proxy | HTTPS termination and public routing | Recommended |
-| systemd | Linux process supervision | Recommended |
+| Python 3.11 | بيئة تشغيل التطبيق | أساسي |
+| FastAPI وUvicorn | واجهة API وخادم ASGI | أساسي |
+| Ollama | خدمة تشغيل نموذج التضمين | أساسي |
+| BGE-M3 | نموذج إنشاء المتجهات النصية | أساسي |
+| ChromaDB | قاعدة بيانات المتجهات الدائمة | أساسي |
+| BM25 داخل التطبيق | إشارة مساعدة للبحث النصي | أساسي |
+| Nginx أو Reverse Proxy معتمد | إنهاء اتصال HTTPS وتوجيه الطلبات | موصى به |
+| systemd | إدارة خدمة التطبيق على Linux | موصى به |
 
-There is no PostgreSQL or other external SQL database dependency in the current architecture. The knowledge source is a repository file, and the vector index is stored on disk in a versioned Chroma directory.
+لا يعتمد النظام حالياً على PostgreSQL أو أي قاعدة بيانات SQL خارجية. مصدر المعرفة ملف موجود ضمن المستودع، أما فهرس المتجهات فيُخزّن على القرص ضمن مجلد Chroma ذي الإصدار المحدد.
 
-## 3. Server and infrastructure requirements
+## 3. متطلبات الخادم والبنية التحتية
 
-### 3.1 Operating system
+### 3.1 نظام التشغيل
 
-Recommended target: a supported 64-bit Ubuntu Server LTS release. Another Linux distribution can be used if it supports the required Python, Ollama and service setup.
+النظام المقترح للنشر هو إصدار مدعوم من Ubuntu Server LTS بنواة 64-bit. ويمكن استخدام توزيعة Linux أخرى إذا كانت تدعم إصدار Python المطلوب وOllama وآلية إدارة الخدمات المناسبة.
 
-Windows is suitable for development and testing; production examples below assume Ubuntu/systemd.
+يمكن استخدام Windows للتطوير والاختبار، لكن أمثلة النشر في هذا الدليل مبنية على Ubuntu وsystemd.
 
-### 3.2 CPU, RAM, storage and GPU
+### 3.2 المعالج والذاكرة والتخزين وبطاقة الرسوميات
 
-Final server sizing must be selected after checking the actual model footprint and benchmarking the allocated host. The following are sizing considerations, not certified minimums:
+يجب تحديد مواصفات الخادم النهائية بعد قياس استهلاك النموذج الفعلي واختبار التطبيق على الخادم المخصص. النقاط التالية اعتبارات لتحديد المواصفات وليست حداً أدنى معتمداً:
 
-- CPU: modern 64-bit multi-core CPU. CPU inference is possible but may be slower than GPU inference.
-- RAM: reserve memory for the operating system, Python process, ChromaDB and Ollama model runtime. BGE-M3 and the loaded retrieval corpus both consume memory. Measure peak usage under concurrency.
-- GPU: optional. If available, confirm Ollama and the installed drivers can use it.
-- Disk: SSD recommended. Allow space for application files, Python environment, Ollama model files, ChromaDB, logs, backups and future knowledge releases.
-- Network: inbound HTTPS to the reverse proxy. Application and Ollama ports should remain private.
+- **المعالج CPU:** معالج حديث 64-bit ومتعدد الأنوية. يمكن تشغيل الاستدلال على المعالج، لكن الأداء قد يكون أبطأ من استخدام GPU.
+- **الذاكرة RAM:** يجب تخصيص ذاكرة كافية لنظام التشغيل وعملية Python وChromaDB ومحرك Ollama والنموذج. يستهلك نموذج BGE-M3 ومحتوى الاسترجاع المحمّل إلى الذاكرة موارد إضافية. يجب قياس الاستهلاك الأقصى أثناء وجود طلبات متزامنة.
+- **بطاقة الرسوميات GPU:** اختيارية وليست شرطاً وظيفياً. عند توفرها، يجب التأكد من توافق إصدار Ollama والتعريفات معها.
+- **التخزين:** يُفضّل استخدام SSD. يجب توفير مساحة لملفات التطبيق وبيئة Python وملفات نموذج Ollama وفهرس Chroma والسجلات والنسخ الاحتياطية وإصدارات المعرفة المستقبلية.
+- **الشبكة:** يجب استقبال اتصالات HTTPS عبر Reverse Proxy، مع إبقاء منافذ التطبيق وOllama داخلية وغير مكشوفة للإنترنت.
 
-Before final approval, run the application on the proposed server and record idle/peak RAM, CPU, disk use, first-request latency and sustained throughput.
+قبل اعتماد الخادم، يجب تشغيل التطبيق عليه وتسجيل استهلاك CPU وRAM والتخزين في حالتي الخمول والضغط، وزمن أول طلب، ومعدل معالجة الطلبات المستمر.
 
-## 4. Software versions
+## 4. إصدارات البرمجيات والاعتماديات
 
-The repository pins these main runtime dependencies in requirements.txt:
+تُثبّت إصدارات الاعتماديات الأساسية في الملف requirements.txt:
 
-| Package | Pinned version |
+| الحزمة | الإصدار |
 |---|---:|
 | fastapi | 0.115.0 |
 | uvicorn | 0.30.6 |
@@ -74,75 +74,75 @@ The repository pins these main runtime dependencies in requirements.txt:
 | python-dotenv | 1.2.3 |
 | pydantic | 2.14.4 |
 
-Python 3.11 is the tested CI target. Development dependencies are listed separately in requirements-dev.txt.
+إصدار Python المعتمد في اختبارات CI هو Python 3.11. أما اعتماديات التطوير والاختبار فهي مدرجة بشكل منفصل في requirements-dev.txt.
 
-Ollama is installed separately from Python packages. Pull and verify the BGE-M3 model:
+يُثبّت Ollama بشكل مستقل عن حزم Python. بعد تثبيته، يُنزّل نموذج BGE-M3 ويُتحقق من وجوده:
 
 ~~~bash
 ollama pull bge-m3
 ollama list
 ~~~
 
-The application defaults to EMBED_MODEL=bge-m3. The knowledge manifest records the model family as bge-m3:latest. The configured model must resolve to the BGE-M3 family and return 1024 dimensions.
+القيمة الافتراضية في التطبيق هي EMBED_MODEL=bge-m3، بينما يسجل ملف manifest عائلة النموذج بالشكل bge-m3:latest. يجب أن يشير النموذج المستخدم فعلياً إلى عائلة BGE-M3 وأن ينتج متجهات بأبعاد 1024.
 
-## 5. Repository layout and persistent data
+## 5. بنية الملفات والبيانات الدائمة
 
-| Path | Purpose | Handling |
+| المسار | الوظيفة | طريقة التعامل |
 |---|---|---|
-| app/ | FastAPI application and services | Deploy with each application release |
-| ingestion/ | Knowledge loading, chunking and embedding code | Deploy with each application release |
-| knowledge/services/services-list.js | Authoritative service knowledge source | Back up and version |
-| storage/releases/v1.0.0/manifest.json | Release metadata and integrity information | Back up and version |
-| storage/releases/v1.0.0/chroma/ | ChromaDB vector index | Persistent; back up |
-| static/widget/ | Widget assets | Deploy with application |
-| logs/ | Application logs | Retain according to policy |
+| app/ | التطبيق وخدمات FastAPI | يُنشر مع كل إصدار من التطبيق |
+| ingestion/ | تحميل المعرفة وتقسيمها وإنشاء المتجهات | يُنشر مع كل إصدار |
+| knowledge/services/services-list.js | المصدر الأساسي لبيانات الخدمات | يجب حفظ نسخة منه وإدارة إصداراته |
+| storage/releases/v1.0.0/manifest.json | بيانات الإصدار والتحقق من سلامته | يجب حفظ نسخة منه |
+| storage/releases/v1.0.0/chroma/ | فهرس ChromaDB | بيانات دائمة ويجب نسخها احتياطياً |
+| static/widget/ | ملفات واجهة المحادثة | تُنشر مع التطبيق |
+| logs/ | سجلات التطبيق | تُحفظ وفق سياسة السجلات المعتمدة |
 
-**Important:** Chroma directories are excluded by .gitignore. A normal Git clone does not contain the built vector index. The deployment package must include the exact Chroma index corresponding to the selected manifest, or the team must build a new index using the controlled process below. Do not start production with a missing, empty or mismatched index.
+<text color="danger" weight="semibold">تنبيه مهم:</text> مجلدات Chroma مستثناة من Git عبر ملف .gitignore. لذلك فإن تنزيل المشروع باستخدام Git وحده لا يتضمن فهرس المتجهات الذي تم بناؤه. يجب أن تتضمن حزمة النشر نسخة Chroma المطابقة تماماً لملف manifest المحدد، أو أن يُبنى فهرس جديد وفق آلية مضبوطة. لا يجوز تشغيل الإنتاج بفهرس مفقود أو فارغ أو غير مطابق.
 
-The current manifest for knowledge release 1.0.0 declares:
+يسجل manifest الحالي لإصدار قاعدة المعرفة 1.0.0 المعلومات التالية:
 
-- 92 services: 75 electronic and 17 paper
-- 701 chunks
-- Ollama / BGE-M3, 1024 dimensions
-- Chroma collection: services_v1
-- Distance metric: cosine
-- Index path: storage/releases/v1.0.0/chroma
-- Source: knowledge/services/services-list.js
+- عدد الخدمات: 92 خدمة، منها 75 إلكترونية و17 ورقية.
+- عدد المقاطع النصية: 701.
+- مزود التضمين: Ollama / BGE-M3، بأبعاد 1024.
+- اسم مجموعة Chroma: services_v1.
+- مقياس المسافة: cosine.
+- مسار الفهرس: storage/releases/v1.0.0/chroma.
+- ملف المصدر: knowledge/services/services-list.js.
 
-At startup the application validates the release manifest, source SHA-256, provider/model family, dimensions, collection and vector data. The source file, manifest and Chroma index must belong to the same release.
+يتحقق التطبيق عند بدء التشغيل من ملف manifest وبصمة SHA-256 لملف المصدر ومزود النموذج وعائلته وعدد الأبعاد ومجموعة Chroma ووجود بيانات المتجهات. يجب أن يكون ملف المصدر وmanifest وفهرس Chroma تابعين للإصدار نفسه.
 
-### 5.1 Delivering the knowledge index
+### 5.1 تسليم فهرس قاعدة المعرفة
 
-**Option A — Transfer the verified existing index (preferred when preserving the tested release):**
+**الخيار A — نقل الفهرس الحالي الذي تم التحقق منه (مفضّل عند الحفاظ على الإصدار المختبَر):**
 
-1. Stop the application before copying the Chroma directory.
-2. Copy the complete storage/releases/v1.0.0/chroma/ directory from the verified build machine to the same relative path on the server.
-3. Preserve all files and directory structure; do not copy selected database files only.
-4. Transfer over an approved secure channel and verify an archive checksum before and after transfer.
-5. Deploy the matching source file and manifest from the same Git revision.
-6. Start the application and verify startup and API behaviour.
+1. أوقف التطبيق قبل نسخ مجلد Chroma.
+2. انسخ المجلد كاملاً storage/releases/v1.0.0/chroma/ من جهاز البناء الذي يحتوي النسخة المعتمدة إلى المسار النسبي نفسه على الخادم.
+3. حافظ على جميع الملفات وبنية المجلدات، ولا تكتفِ بنسخ بعض ملفات قاعدة البيانات.
+4. انقل الملفات عبر قناة آمنة معتمدة، وتحقق من بصمة الأرشيف قبل النقل وبعده.
+5. انشر ملف المصدر وmanifest المطابقين ومن نسخة Git نفسها.
+6. شغّل التطبيق وتحقق من نجاح بدء التشغيل وعمل API.
 
-**Option B — Build the index on the server:**
+**الخيار B — بناء الفهرس على الخادم:**
 
-1. Deploy source code and manifest.
-2. Install and start Ollama; pull the required BGE-M3 model.
-3. Confirm the target release Chroma path is absent or empty.
-4. Run the rebuild command only for a new draft release/path:
+1. انشر ملفات المصدر وmanifest.
+2. ثبّت Ollama وشغّله، ثم نزّل نموذج BGE-M3 المطلوب.
+3. تأكد من أن مسار Chroma المستهدف لإصدار البناء الجديد غير موجود أو فارغ.
+4. نفّذ أمر إعادة البناء لإصدار مسودة جديد ومسار جديد فقط:
 
 ~~~bash
 python -m scripts.rebuild_index --version 1.0.0
 ~~~
 
-5. Confirm the command completes and reports the expected service, chunk and vector counts.
-6. Run the evaluation suite before promoting or serving that release.
+5. تحقق من اكتمال العملية ومن أعداد الخدمات والمقاطع والمتجهات الناتجة.
+6. شغّل مجموعة اختبارات التقييم قبل اعتماد الإصدار أو تقديمه للمستخدمين.
 
-The rebuild script refuses to overwrite a populated Chroma directory and refuses to rebuild a release marked active. Do not delete a populated index to bypass these safeguards. If release 1.0.0 already has a populated index, create a new version with a new release directory and collection instead.
+يرفض سكربت إعادة البناء الكتابة فوق مجلد Chroma يحتوي بيانات مسبقاً، كما يرفض إعادة بناء إصدار حالته active. لا تحذف فهرساً يحتوي بيانات لتجاوز هذه الحماية. إذا كان إصدار 1.0.0 يحتوي فهرساً جاهزاً، فأنشئ إصداراً جديداً بمجلد ومجموعة Chroma جديدين.
 
-## 6. Deployment procedure (Ubuntu example)
+## 6. خطوات التثبيت والنشر (مثال Ubuntu)
 
-The commands below use /opt/gov-assistant as an example installation directory and govassistant as a dedicated service account. Adapt names and paths to local policy.
+تستخدم الأوامر التالية المسار /opt/gov-assistant كمجلد تثبيت، والمستخدم govassistant كحساب مخصص لتشغيل الخدمة. يمكن لفريق الخوادم تعديل الأسماء والمسارات بما يتوافق مع سياسة المؤسسة.
 
-### 6.1 Create service account and directory
+### 6.1 إنشاء حساب ومجلد خاص بالخدمة
 
 ~~~bash
 sudo useradd --system --create-home --home-dir /opt/gov-assistant --shell /usr/sbin/nologin govassistant
@@ -150,19 +150,19 @@ sudo mkdir -p /opt/gov-assistant
 sudo chown -R govassistant:govassistant /opt/gov-assistant
 ~~~
 
-### 6.2 Deploy approved source
+### 6.2 تنزيل نسخة المصدر المعتمدة
 
-Obtain the approved release/tag from the project owner. Do not deploy an unreviewed development branch or unapproved knowledge index.
+يجب الحصول على إصدار أو وسم Git معتمد من مسؤول المشروع. لا تنشر فرع تطوير غير معتمد أو فهرس معرفة لم تتم الموافقة عليه.
 
-Example:
+مثال باستخدام Git:
 
 ~~~bash
 sudo -u govassistant git clone --branch <approved-branch-or-tag> <repository-url> /opt/gov-assistant
 ~~~
 
-If the organisation deploys from a packaged artifact, extract the approved artifact into the same directory.
+إذا كانت المؤسسة تعتمد حزم نشر جاهزة بدلاً من Git، فيجب فك الحزمة المعتمدة ضمن المسار نفسه.
 
-### 6.3 Create Python environment
+### 6.3 إنشاء بيئة Python
 
 ~~~bash
 cd /opt/gov-assistant
@@ -171,11 +171,11 @@ sudo -u govassistant .venv/bin/python -m pip install --upgrade pip
 sudo -u govassistant .venv/bin/pip install -r requirements.txt
 ~~~
 
-Do not install development dependencies on the production host unless needed for a controlled acceptance test.
+لا تثبّت اعتماديات التطوير على خادم الإنتاج إلا إذا كانت مطلوبة لاختبار استلام مضبوط.
 
-### 6.4 Install and configure Ollama
+### 6.4 تثبيت Ollama وإعداده
 
-Install Ollama using the organisation-approved procedure. Enable and start its service according to the installed package instructions.
+ثبّت Ollama وفق آلية التثبيت المعتمدة لدى المؤسسة، ثم فعّل خدمته وشغّلها بحسب تعليمات الحزمة المثبتة.
 
 ~~~bash
 sudo systemctl enable --now ollama
@@ -184,20 +184,20 @@ ollama list
 curl http://127.0.0.1:11434/api/tags
 ~~~
 
-The default application endpoint is http://localhost:11434. Keep Ollama bound to localhost or a protected private interface. Do not expose it directly to the public internet.
+عنوان Ollama الافتراضي الذي يستخدمه التطبيق هو http://localhost:11434. يجب إبقاء الخدمة مرتبطة بالواجهة المحلية أو بشبكة داخلية محمية، وعدم كشفها مباشرة على الإنترنت.
 
-If Ollama is hosted on another protected server, use its private HTTPS endpoint and configure the supported Basic Auth username/password. Do not send credentials over plain HTTP across an untrusted network.
+إذا كانت Ollama تعمل على خادم آخر محمي، فاستخدم عنوان HTTPS داخلياً واضبط اسم المستخدم وكلمة المرور المدعومين عبر Basic Auth. لا ترسل بيانات الاعتماد عبر HTTP غير مشفر ضمن شبكة غير موثوقة.
 
-### 6.5 Configure environment
+### 6.5 إعداد متغيرات البيئة
 
-Create a protected production environment file:
+أنشئ ملف إعدادات الإنتاج مع صلاحيات وصول محدودة:
 
 ~~~bash
 sudo install -o govassistant -g govassistant -m 600 /dev/null /opt/gov-assistant/.env
 sudo -u govassistant nano /opt/gov-assistant/.env
 ~~~
 
-Start from .env.example. Example production baseline:
+ابدأ من الملف .env.example. المثال التالي إعداد أولي للإنتاج:
 
 ~~~env
 OLLAMA_URL=http://localhost:11434
@@ -228,13 +228,13 @@ RATE_LIMIT_READ_PER_MINUTE=120
 TRUST_PROXY=false
 ~~~
 
-Replace the example origin with the exact authorised frontend origin(s). Do not leave a localhost development origin in production unless it is genuinely the production origin.
+استبدل عنوان النطاق المثال بعنوان الواجهة الأمامية الفعلي والمصرح له بالاتصال. لا تترك عنوان localhost الخاص بالتطوير ضمن إعدادات الإنتاج إلا إذا كان هو فعلاً عنوان الواجهة المستخدمة في الإنتاج.
 
-Do not change retrieval thresholds as part of routine deployment. Change them only after running and reviewing the evaluation set.
+لا تغيّر عتبات الاسترجاع كجزء من النشر الاعتيادي. لا تُعدّلها إلا بعد تشغيل مجموعة التقييم ومراجعة نتائجها.
 
-Set TRUST_PROXY=true only when the application is behind a trusted reverse proxy that sanitizes/sets the forwarded client IP header as expected. Otherwise leave it false.
+اجعل TRUST_PROXY=true فقط إذا كان التطبيق خلف Reverse Proxy موثوق يقوم بتنقية وضبط ترويسة عنوان IP المحوّل وفق ما يتوقعه التطبيق. اتركها false في غير ذلك.
 
-### 6.6 Confirm index files
+### 6.6 التأكد من وجود ملفات الفهرس
 
 ~~~bash
 cd /opt/gov-assistant
@@ -242,18 +242,18 @@ sudo -u govassistant test -s storage/releases/v1.0.0/manifest.json
 sudo -u govassistant test -d storage/releases/v1.0.0/chroma
 ~~~
 
-Directory existence alone is not sufficient. Application startup validation must confirm the manifest, collection and vectors. Ensure source, manifest and index were delivered together.
+وجود المجلد وحده لا يكفي. يجب أن يتحقق التطبيق عند بدء التشغيل من manifest ومجموعة Chroma والمتجهات. تأكد من نشر المصدر وmanifest والفهرس معاً ومن الإصدار نفسه.
 
-### 6.7 Manual smoke test
+### 6.7 اختبار تشغيل أولي
 
-Run Uvicorn bound to localhost:
+شغّل Uvicorn على الواجهة المحلية فقط:
 
 ~~~bash
 cd /opt/gov-assistant
 sudo -u govassistant .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
 ~~~
 
-In another terminal:
+ومن نافذة طرفية ثانية نفّذ:
 
 ~~~bash
 curl -i http://127.0.0.1:8000/health
@@ -263,13 +263,15 @@ curl -i -X POST http://127.0.0.1:8000/api/chat \
   -d '{"message":"وين أقدم طلب براءة ذمة؟"}'
 ~~~
 
-Expected health response: HTTP 200 with JSON status healthy. Note that /health is a basic process health endpoint; successful application startup also exercises knowledge-index initialization and validation.
+النتيجة المتوقعة لفحص الصحة هي HTTP 200 مع حالة JSON تساوي healthy. تجدر الإشارة إلى أن /health هو فحص أساسي لعمل العملية؛ أما نجاح بدء تشغيل التطبيق فيتضمن أيضاً تهيئة فهرس المعرفة والتحقق منه.
 
-Stop the manual process after the smoke test.
+أوقف عملية التشغيل اليدوي بعد انتهاء الاختبار.
 
-## 7. systemd service
+## 7. تشغيل التطبيق كخدمة systemd
 
-Create /etc/systemd/system/gov-assistant.service:
+أنشئ الملف التالي على الخادم:
+
+/etc/systemd/system/gov-assistant.service
 
 ~~~ini
 [Unit]
@@ -294,7 +296,7 @@ PrivateTmp=true
 WantedBy=multi-user.target
 ~~~
 
-Enable and inspect:
+ثم فعّل الخدمة وتحقق من حالتها:
 
 ~~~bash
 sudo systemctl daemon-reload
@@ -303,50 +305,50 @@ sudo systemctl status gov-assistant
 sudo journalctl -u gov-assistant -f
 ~~~
 
-Start with one worker. Cache and rate limiter are in-process, and multiple workers have independent state. Multi-worker or multi-instance deployment requires a separate design/measurement for shared rate limiting and caching. Do not increase workers without benchmarking.
+ابدأ بعامل تشغيل واحد (worker=1). ذاكرة التخزين المؤقت ومحدد معدل الطلبات يعملان داخل العملية نفسها، ولكل عامل تشغيل حالة مستقلة. تشغيل عدة عمال أو عدة نسخ يتطلب تصميماً وقياساً منفصلين لمشاركة التخزين المؤقت وتحديد معدل الطلبات. لا ترفع عدد العمال دون اختبار أداء فعلي.
 
-## 8. Reverse proxy and network
+## 8. Reverse Proxy والشبكة
 
-Recommended layout:
+البنية الشبكية المقترحة:
 
 ~~~text
-Public Internet
-      |
-      | HTTPS :443
-      v
-Nginx / approved reverse proxy
-      |
-      | HTTP localhost:8000
-      v
+الإنترنت
+   |
+   | HTTPS :443
+   v
+Nginx / Reverse Proxy معتمد
+   |
+   | HTTP localhost:8000
+   v
 Gov Assistant (Uvicorn)
-      |
-      | HTTP localhost:11434
-      v
+   |
+   | HTTP localhost:11434
+   v
 Ollama + BGE-M3
 ~~~
 
-- Expose only the reverse proxy's approved HTTPS port.
-- Keep Uvicorn port 8000 private/localhost.
-- Keep Ollama port 11434 private/localhost or on a protected inference network.
-- Configure TLS certificates, renewal and HTTP-to-HTTPS redirection.
-- Configure proxy timeouts to accommodate the configured Ollama request timeout and measured inference latency.
-- Forward client IP only through a trusted proxy.
-- Set CORS origins to the actual frontend origin.
-- Do not publish /docs, /redoc or /openapi.json in production; these are disabled when APP_ENV=production.
+- اكشف فقط منفذ HTTPS المعتمد الخاص بالـ Reverse Proxy.
+- أبقِ منفذ Uvicorn رقم 8000 داخلياً وعلى localhost.
+- أبقِ منفذ Ollama رقم 11434 داخلياً أو ضمن شبكة استدلال محمية.
+- اضبط شهادات TLS وتجديدها والتحويل من HTTP إلى HTTPS.
+- اضبط مهلات Reverse Proxy بما يتناسب مع مهلة Ollama المحددة وزمن الاستجابة المقاس.
+- لا تمرر عنوان IP الخاص بالعميل إلا عبر Reverse Proxy موثوق.
+- اضبط قائمة CORS لتتضمن عناوين الواجهة الأمامية الفعلية فقط.
+- لا تنشر المسارات /docs و/redoc و/openapi.json في الإنتاج؛ إذ يعطلها التطبيق عندما تكون APP_ENV=production.
 
-Exact Nginx virtual host, domain, certificate paths and firewall rules depend on the organisation's network standards and must be supplied by the server team.
+يعتمد إعداد Nginx النهائي واسم النطاق ومسارات الشهادات وقواعد الجدار الناري على بنية الشبكة وسياسات المؤسسة، ويجب أن يحددها فريق الخوادم.
 
-## 9. API endpoints
+## 9. واجهات API
 
-| Method | Path | Purpose |
+| الطريقة | المسار | الوظيفة |
 |---|---|---|
-| GET | /health | Basic health response |
-| POST | /api/chat | Submit a citizen question |
-| GET | /api/services | List available services |
-| GET | /api/services/{service_id}/sections/{section} | Retrieve a service section |
-| GET | /widget/... | Widget static assets |
+| GET | /health | فحص أساسي لصحة التطبيق |
+| POST | /api/chat | إرسال سؤال من المواطن |
+| GET | /api/services | عرض قائمة الخدمات |
+| GET | /api/services/{service_id}/sections/{section} | جلب قسم من خدمة محددة |
+| GET | /widget/... | ملفات واجهة المحادثة |
 
-Example request:
+مثال طلب محادثة:
 
 ~~~json
 {
@@ -354,7 +356,7 @@ Example request:
 }
 ~~~
 
-Follow-up request:
+مثال سؤال متابعة مع تمرير سياق الخدمة:
 
 ~~~json
 {
@@ -363,65 +365,67 @@ Follow-up request:
 }
 ~~~
 
-The chat response includes fields such as answer, sources, suggestions, service_id, mode and answered. Current modes include direct, clarify and none.
+تتضمن استجابة المحادثة حقولاً مثل answer وsources وsuggestions وservice_id وmode وanswered. وتشمل أنماط الاستجابة الحالية direct وclarify وnone.
 
-## 10. Security and operational controls
+## 10. الأمان وضوابط التشغيل
 
-- Keep .env out of Git and restrict it to the service account (typically mode 600).
-- Do not place credentials or private information in source control or deployment logs.
-- Use HTTPS for public traffic. Keep Ollama private.
-- Use an explicit CORS origin allowlist.
-- Keep APP_ENV=production and APP_DEBUG=false.
-- API request bodies are limited to 16 KiB by default and inputs are validated.
-- Default chat rate limit is 30 requests/minute per client IP; read endpoints default to 120/minute. Limits are in-memory and per process, not a shared cluster-wide quota.
-- Unanswered question text logging is disabled when APP_ENV=production. Apply log retention and access controls to other logs.
-- Apply OS security updates and restrict SSH/admin access.
-- Monitor disk: Ollama models, Chroma releases and backups are persistent data.
-- Do not expose the Python/Uvicorn development server directly to the internet.
+- أبقِ ملف .env خارج Git، وقيّد صلاحيات قراءته بحساب الخدمة (عادةً 600).
+- لا تضع كلمات المرور أو بيانات الاعتماد أو المعلومات الخاصة ضمن المستودع أو سجلات النشر.
+- استخدم HTTPS للاتصالات العامة، وأبقِ Ollama ضمن الشبكة الداخلية.
+- استخدم قائمة صريحة ومحددة لعناوين CORS المسموح بها.
+- اضبط APP_ENV=production وAPP_DEBUG=false.
+- يقيّد التطبيق حجم جسم طلبات API افتراضياً بـ 16 KiB، كما يتحقق من صحة المدخلات.
+- الحد الافتراضي للمحادثة هو 30 طلباً في الدقيقة لكل عنوان IP، ولواجهات القراءة 120 طلباً في الدقيقة. هذه الحدود محفوظة داخل كل عملية وليست حداً مشتركاً بين عدة خوادم أو عمال تشغيل.
+- يتوقف تسجيل نص الأسئلة التي لم تتم الإجابة عنها عند استخدام APP_ENV=production. يجب تطبيق سياسة احتفاظ وصلاحيات وصول مناسبة على بقية السجلات.
+- طبّق تحديثات أمان نظام التشغيل وقيّد الوصول الإداري وSSH.
+- راقب مساحة القرص، لأن نماذج Ollama وإصدارات Chroma والنسخ الاحتياطية بيانات دائمة.
+- لا تعرض خادم Python/Uvicorn مباشرة على الإنترنت.
 
-## 11. Backup and restore
+## 11. النسخ الاحتياطي والاستعادة
 
-Back up these items together:
+يجب أخذ نسخة احتياطية من العناصر التالية معاً:
 
-1. storage/releases/<version>/manifest.json
-2. The corresponding storage/releases/<version>/chroma/ directory
-3. The matching knowledge source file knowledge/services/services-list.js
-4. The approved application release identifier / Git commit
-5. The protected .env file through the organisation's secrets backup process (never in an ordinary source archive)
+1. الملف storage/releases/<version>/manifest.json.
+2. مجلد Chroma المطابق ضمن storage/releases/<version>/chroma/.
+3. ملف مصدر المعرفة المطابق knowledge/services/services-list.js.
+4. معرّف إصدار التطبيق المعتمد أو Git commit.
+5. ملف .env المحمي، من خلال آلية حفظ الأسرار المعتمدة لدى المؤسسة، وليس ضمن أرشيف مصدر عادي.
 
-A backup is restorable only if manifest, source data and Chroma index belong to the same knowledge release.
+لا تكون النسخة الاحتياطية قابلة للاستعادة بشكل موثوق إلا إذا كان manifest وملف المصدر وفهرس Chroma تابعين لإصدار قاعدة المعرفة نفسه.
 
-Recommended approach:
+الآلية المقترحة:
 
-- Stop the application or use a storage-consistent snapshot before copying Chroma files.
-- Archive the complete release directory and source file.
-- Encrypt backups at rest and in transit.
-- Store a checksum with each backup.
-- Keep restore points according to organisational retention policy.
-- Test restoration on a separate host or directory.
+- أوقف التطبيق أو استخدم لقطة تخزين متسقة قبل نسخ ملفات Chroma.
+- أنشئ أرشيفاً كاملاً لمجلد الإصدار وملف المصدر.
+- شفّر النسخ الاحتياطية أثناء التخزين والنقل.
+- احفظ بصمة تحقق (checksum) لكل نسخة.
+- احتفظ بنقاط استعادة وفق سياسة الاحتفاظ المعتمدة.
+- اختبر الاستعادة على خادم أو مجلد منفصل.
 
-Do not rebuild the vector index as a substitute for restoring a known-good production backup unless a new knowledge release is intentionally being created and evaluated.
+لا تستخدم إعادة بناء الفهرس بديلاً عن استعادة نسخة إنتاج سليمة ومعروفة، إلا إذا كان الهدف إنشاء إصدار معرفة جديد بشكل مقصود وإخضاعه للتقييم.
 
-## 12. Updating the application and knowledge
+## 12. تحديث التطبيق وقاعدة المعرفة
 
-### Application code
+### تحديث كود التطبيق
 
-1. Approve a tagged/reviewed application revision.
-2. Back up current configuration and knowledge release.
-3. Deploy new code into a separate release directory where possible.
-4. Reuse the virtual environment only if dependencies are unchanged; otherwise create a new one and install pinned requirements.
-5. Preserve the current Chroma release directory.
-6. Run automated tests in staging.
-7. Run smoke test and a small end-to-end evaluation.
-8. Switch service to the approved release and restart.
-9. Monitor logs, latency, errors, disk, memory and CPU.
-10. Keep the previous release available for rollback.
+1. اعتمد إصداراً أو Git tag تمت مراجعته.
+2. خذ نسخة احتياطية من الإعدادات الحالية وإصدار قاعدة المعرفة.
+3. انشر الكود الجديد ضمن مجلد إصدار منفصل متى أمكن.
+4. أعد استخدام بيئة Python الحالية فقط إذا لم تتغير الاعتماديات؛ وإلا أنشئ بيئة جديدة وثبّت الإصدارات المحددة.
+5. حافظ على مجلد إصدار Chroma الحالي دون تعديل.
+6. شغّل الاختبارات الآلية في بيئة تجريبية.
+7. نفّذ اختبار تشغيل أولي وتقييماً محدوداً من طرف إلى طرف.
+8. حوّل الخدمة إلى الإصدار المعتمد وأعد تشغيلها.
+9. راقب السجلات وزمن الاستجابة والأخطاء واستهلاك القرص والذاكرة والمعالج.
+10. احتفظ بالإصدار السابق لإمكانية الرجوع إليه عند الحاجة.
 
-### Knowledge update
+### تحديث قاعدة المعرفة
 
-Knowledge updates are separate from code deployment. Update source data, create a new versioned manifest/index/collection, verify source checksum and vector count, run evaluation, then configure the application to use the new release. Keep the previous release for rollback. Never overwrite a populated Chroma directory.
+تحديث المعرفة منفصل عن تحديث كود التطبيق. يجب تحديث بيانات المصدر، وإنشاء إصدار جديد برقم ومجلد وmanifest وفهرس ومجموعة Chroma مستقلة، والتحقق من بصمة المصدر وعدد المتجهات، ثم تشغيل التقييم. بعد ذلك فقط يمكن ضبط التطبيق لاستخدام الإصدار الجديد. احتفظ بالإصدار السابق لإمكانية التراجع، ولا تكتب فوق مجلد Chroma يحتوي بيانات.
 
-## 13. Monitoring and troubleshooting
+## 13. المراقبة واستكشاف الأخطاء
+
+أوامر مفيدة لمتابعة الخدمة:
 
 ~~~bash
 sudo systemctl status gov-assistant
@@ -435,64 +439,64 @@ curl -i http://127.0.0.1:8000/health
 curl http://127.0.0.1:11434/api/tags
 ~~~
 
-| Symptom | Checks |
+| المشكلة | ما يجب التحقق منه |
 |---|---|
-| Service fails during startup | systemd logs; .env; Python dependencies; manifest; Chroma collection |
-| Ollama connection refused | Ollama service, endpoint URL and network access |
-| Model not found | ollama list; pull configured BGE-M3 model |
-| Embedding dimension error | BGE-M3 model, EMBEDDING_DIMENSIONS=1024, index/manifest compatibility |
-| Source checksum mismatch | Source file and manifest from same knowledge release |
-| Collection missing or empty | Restore matching Chroma index or build a new release in a new empty path |
-| HTTP 429 | Per-IP rate limit; proxy client-IP forwarding and configured limits |
-| HTTP 413 | Request body exceeded MAX_REQUEST_BODY_BYTES |
-| Browser CORS error | ALLOWED_ORIGINS against exact frontend origin |
-| Slow first request | Ollama model loading, CPU/GPU, RAM and initial corpus loading |
-| Disk usage increasing | Ollama models, Chroma releases, logs and backups |
+| فشل بدء الخدمة | سجلات systemd وملف .env واعتماديات Python وmanifest ومجموعة Chroma |
+| تعذر الاتصال بـ Ollama | حالة خدمة Ollama وعنوان endpoint واتصال الشبكة |
+| النموذج غير موجود | تنفيذ ollama list وتنزيل نموذج BGE-M3 المحدد |
+| اختلاف أبعاد المتجهات | نموذج BGE-M3 وقيمة EMBEDDING_DIMENSIONS=1024 وتوافق الفهرس مع manifest |
+| عدم تطابق بصمة المصدر | التأكد من أن ملف المصدر وmanifest من إصدار المعرفة نفسه |
+| مجموعة Chroma مفقودة أو فارغة | استعادة الفهرس المطابق أو بناء إصدار جديد ضمن مسار جديد وفارغ |
+| HTTP 429 | بلوغ حد الطلبات لكل IP؛ راجع تمرير عنوان العميل من Reverse Proxy والحدود المحددة |
+| HTTP 413 | تجاوز حجم الطلب القيمة MAX_REQUEST_BODY_BYTES |
+| خطأ CORS في المتصفح | مطابقة ALLOWED_ORIGINS مع عنوان الواجهة الأمامية الفعلي |
+| بطء أول طلب | تحميل نموذج Ollama واستهلاك CPU/GPU وRAM وتهيئة محتوى الاسترجاع |
+| زيادة استهلاك القرص | ملفات نماذج Ollama وإصدارات Chroma والسجلات والنسخ الاحتياطية |
 
-## 14. Server acceptance checklist
+## 14. قائمة التحقق لاستلام الخادم
 
-- [ ] Server OS and resource allocation documented.
-- [ ] Python 3.11 environment created and pinned dependencies installed.
-- [ ] Ollama installed, enabled and reachable only on private interface.
-- [ ] BGE-M3 model present and verified.
-- [ ] Matching source, manifest and Chroma index deployed.
-- [ ] Application runs under dedicated non-root account.
-- [ ] systemd starts service automatically and restarts after failure.
-- [ ] HTTPS reverse proxy and certificate configured.
-- [ ] Firewall exposes only approved public ports.
-- [ ] Production environment values reviewed; secrets protected.
-- [ ] CORS origin matches approved portal/widget host.
-- [ ] Health endpoint returns HTTP 200.
-- [ ] Real chat request returns expected source-grounded answer.
-- [ ] Out-of-scope question is handled without fabricated information.
-- [ ] Logs, disk, RAM and CPU are observable.
-- [ ] Backup completed and restoration procedure tested.
-- [ ] Load test completed on target server and results recorded.
+- [ ] توثيق نظام التشغيل ومواصفات الموارد المخصصة.
+- [ ] إنشاء بيئة Python 3.11 وتثبيت الاعتماديات بالإصدارات المحددة.
+- [ ] تثبيت Ollama وتفعيلها والتأكد من أنها لا تستقبل الاتصالات إلا عبر الواجهة الداخلية.
+- [ ] تنزيل نموذج BGE-M3 والتحقق من وجوده.
+- [ ] نشر ملف المصدر وmanifest وفهرس Chroma المطابقة للإصدار نفسه.
+- [ ] تشغيل التطبيق بحساب مخصص غير root.
+- [ ] ضبط systemd لتشغيل الخدمة تلقائياً وإعادة تشغيلها بعد الفشل.
+- [ ] إعداد Reverse Proxy وشهادة HTTPS.
+- [ ] ضبط الجدار الناري بحيث لا يكشف إلا المنافذ العامة المعتمدة.
+- [ ] مراجعة إعدادات الإنتاج وحماية الأسرار.
+- [ ] مطابقة عنوان CORS مع نطاق الموقع أو واجهة المحادثة المعتمد.
+- [ ] التأكد من أن فحص الصحة يعيد HTTP 200.
+- [ ] التأكد من أن سؤالاً فعلياً يعيد إجابة صحيحة ومستندة إلى المصدر.
+- [ ] التأكد من معالجة الأسئلة خارج النطاق دون اختلاق معلومات.
+- [ ] توفير مراقبة للسجلات ومساحة القرص والذاكرة والمعالج.
+- [ ] أخذ نسخة احتياطية واختبار آلية استعادتها.
+- [ ] تنفيذ اختبار تحميل على الخادم المستهدف وتوثيق نتائجه.
 
-## 15. Known limits and release notes
+## 15. الحدود الحالية وملاحظات الإصدار
 
-- Current end-to-end evaluation set contains 15 cases. The previously reported 15/15 result is useful as a smoke/evaluation result, not a broad statistical accuracy guarantee.
-- The previously reported 60,000-request soak test was performed on the development machine: 100% success, approximately 32.14 requests/second, p95 388.89 ms and p99 461.79 ms. These are not production capacity commitments. Repeat the benchmark on the target server.
-- Cache and rate limiting are process-local. Multiple workers/instances do not share state.
-- BGE-M3 is used for embeddings; a text-generation LLM is not required.
-- The current knowledge manifest has status draft. Do not mark a knowledge release active or treat it as production-approved without explicit validation and approval from the release owner.
-- Exact sizing, domain, TLS, firewall, backup retention, monitoring and recovery objectives must be agreed with the server team.
+- تحتوي مجموعة تقييم الإجابات الحالية من طرف إلى طرف على 15 حالة. نتيجة 15/15 التي تم تسجيلها سابقاً مفيدة كاختبار أولي، لكنها لا تمثل قياساً إحصائياً شاملاً لدقة النظام.
+- نُفّذ اختبار التحمل السابق، الذي شمل 60,000 طلب، على جهاز التطوير: نسبة نجاح 100%، ومعدل يقارب 32.14 طلباً في الثانية، وp95 يساوي 388.89ms وp99 يساوي 461.79ms. هذه الأرقام ليست تعهداً بسعة الإنتاج؛ يجب إعادة الاختبار على الخادم المستهدف.
+- ذاكرة التخزين المؤقت ومحدد معدل الطلبات يعملان داخل العملية الواحدة. لا توجد مشاركة تلقائية للحالة بين عدة عمال أو نسخ.
+- يستخدم التطبيق BGE-M3 لإنشاء المتجهات، ولا يحتاج إلى نموذج لغوي توليدي.
+- حالة manifest الحالي لقاعدة المعرفة هي draft. لا تغيّر حالة إصدار المعرفة إلى active ولا تعتبره معتمداً للإنتاج قبل التحقق والموافقة الصريحة من مسؤول الإصدار.
+- يجب الاتفاق مع فريق الخوادم على المواصفات النهائية والنطاق وشهادات TLS والجدار الناري وسياسة النسخ الاحتياطي والمراقبة وأهداف الاستعادة.
 
-## 16. Handover details to complete before production
+## 16. معلومات يجب استكمالها قبل النشر النهائي
 
-| Item | Value |
+| البند | القيمة المطلوبة |
 |---|---|
-| Production hostname | To be assigned |
-| Server IP / environment | To be shared securely |
-| OS version | To be confirmed |
-| CPU / RAM / disk / GPU | To be confirmed |
-| Deployment path | Example: /opt/gov-assistant |
-| Service account | Example: govassistant |
-| Public HTTPS origin | To be confirmed |
-| Reverse proxy owner | To be confirmed |
-| Backup destination and retention | To be confirmed |
-| Monitoring / alert contact | To be assigned |
-| Approved application tag/commit | To be assigned |
-| Approved knowledge release | To be confirmed |
+| اسم نطاق الإنتاج | يحدد لاحقاً |
+| عنوان الخادم والبيئة | يُشارك عبر قناة آمنة |
+| إصدار نظام التشغيل | قيد التحديد |
+| CPU / RAM / Disk / GPU | قيد التحديد |
+| مسار تثبيت التطبيق | مثال: /opt/gov-assistant |
+| حساب تشغيل الخدمة | مثال: govassistant |
+| عنوان HTTPS العام | قيد التحديد |
+| الجهة المسؤولة عن Reverse Proxy | تُحدد لاحقاً |
+| موقع النسخ الاحتياطية ومدة الاحتفاظ | قيد الاتفاق |
+| جهة المراقبة والتنبيه | تُحدد لاحقاً |
+| Git tag أو commit المعتمد للتطبيق | يُحدد عند اعتماد الإصدار |
+| إصدار قاعدة المعرفة المعتمد | قيد التحقق والاعتماد |
 
-**Ownership:** The server team owns host security, OS updates, reverse proxy, TLS, firewall, service supervision, backups and monitoring. The application owner owns source code, knowledge content, release validation, retrieval evaluation and application-level fixes.
+**توزيع المسؤوليات:** يتولى فريق الخوادم أمن الخادم وتحديث نظام التشغيل وReverse Proxy وشهادات TLS والجدار الناري وإدارة الخدمة والنسخ الاحتياطية والمراقبة. ويتولى مسؤول التطبيق كود المشروع ومحتوى المعرفة والتحقق من الإصدارات وتقييم الاسترجاع ومعالجة أخطاء التطبيق.
