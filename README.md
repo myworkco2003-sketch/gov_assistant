@@ -134,6 +134,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 | RATE_LIMIT_READ_PER_MINUTE | 120 | حد طلبات القراءة لكل IP في الدقيقة |
 | TRUST_PROXY | false | تفعيل قراءة عنوان العميل من proxy موثوق فقط |
 | ALLOWED_ORIGINS | http://localhost:8080 | أصول CORS المسموحة |
+| MAX_REQUEST_BODY_BYTES | 16384 | الحد الأقصى لحجم جسم طلبات API بالبايت |
 
 لا تضع كلمات المرور أو الأسرار في Git. استخدم .env المحلي، ولا ترسل محتواه عند مشاركة سجلات الاختبار.
 
