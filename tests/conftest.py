@@ -7,15 +7,16 @@ from app.services import chat_service as cs
 from ingestion.chunker import chunk_services
 
 
-# ---------------------------------------------------------------
-# نسخ وهمية: الاختبارات لا تحتاج Ollama ولا فهرس Chroma
-# ---------------------------------------------------------------
 CATALOG = cs.CatalogService()
 CHUNKS = chunk_services(CATALOG.services)
 
 
 class FakeOllama:
+    def __init__(self):
+        self.calls = 0
+
     async def embed(self, texts):
+        self.calls += 1
         return [[0.1] for _ in texts]
 
     async def close(self):
@@ -38,15 +39,20 @@ class FakeRetrieval:
 
 
 def service_index(name: str) -> int:
-    """رقم الخدمة باسمها الدقيق (كما في ملف الخدمات)."""
     for i, service in enumerate(CATALOG.services):
         if service["name"] == name:
             return i
     raise LookupError(name)
 
 
+def service_index_containing(fragment: str) -> int:
+    for i, service in enumerate(CATALOG.services):
+        if fragment in service["name"]:
+            return i
+    raise LookupError(fragment)
+
+
 def hit(name_part: str, field: str, distance: float) -> dict:
-    """نتيجة بحث وهمية: قطعة حقيقية من خدمة اسمها يحتوي name_part."""
     for chunk in CHUNKS:
         meta = chunk["metadata"]
         if name_part in meta["service"] and meta["field"] == field:
@@ -66,12 +72,14 @@ def run(coro):
 def svc(tmp_path, monkeypatch):
     monkeypatch.setattr(cs, "UNANSWERED_LOG", tmp_path / "unanswered.log")
     retrieval = FakeRetrieval()
+    ollama = FakeOllama()
     service = cs.ChatService(
-        ollama=FakeOllama(),
+        ollama=ollama,
         retrieval=retrieval,
         catalog=CATALOG,
     )
     service.fake = retrieval
+    service.fake_ollama = ollama
     return service
 
 
@@ -83,8 +91,5 @@ def client(svc):
     api_chat.chat_limiter._hits.clear()
     api_chat.read_limiter._hits.clear()
     app.dependency_overrides[api_chat.get_chat_service] = lambda: svc
-
-    # بدون "with": لا يُشغَّل lifespan (لا ينشئ الخدمة الحقيقية)
     yield TestClient(app)
-
     app.dependency_overrides.clear()
