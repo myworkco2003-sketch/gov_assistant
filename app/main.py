@@ -25,7 +25,6 @@ class RequestSecurityMiddleware:
     SECURITY_HEADERS = (
         (b"x-content-type-options", b"nosniff"),
         (b"referrer-policy", b"strict-origin-when-cross-origin"),
-        (b"x-frame-options", b"DENY"),
     )
 
     def __init__(self, app, max_body_bytes: int):
@@ -44,6 +43,9 @@ class RequestSecurityMiddleware:
                 for key, value in self.SECURITY_HEADERS:
                     if key not in existing:
                         headers.append((key, value))
+                # The widget is intended for cross-origin embedding.
+                if not path.startswith("/widget/") and b"x-frame-options" not in existing:
+                    headers.append((b"x-frame-options", b"DENY"))
                 message = {**message, "headers": headers}
             await send(message)
 
