@@ -24,18 +24,28 @@ def test_services_list_and_sections(client):
 
 def test_chat_request_validation(client):
     assert client.post("/api/chat", json={"message": ""}).status_code == 422
+    assert client.post("/api/chat", json={"message": "   "}).status_code == 422
     assert client.post("/api/chat", json={"message": "س" * 501}).status_code == 422
     assert client.post("/api/chat", json={}).status_code == 422
+    assert client.post("/api/chat", json={"message": 123}).status_code == 422
 
 
-def test_chat_answers_and_ignores_legacy_history_field(client, svc):
+def test_chat_trims_message_before_processing(client, svc):
     svc.fake.results = [hit("محلولة", "description", 0.30)]
-    response = client.post(
-        "/api/chat",
-        json={"message": "محلولة", "history": [{"role": "user", "content": "x"}]},
-    )
+    response = client.post("/api/chat", json={"message": "  محلولة  "})
     assert response.status_code == 200
     assert response.json()["mode"] == "direct"
+
+
+def test_chat_rejects_unknown_fields(client):
+    response = client.post("/api/chat", json={"message": "مرحبا", "admin": True})
+    assert response.status_code == 422
+
+    legacy = client.post(
+        "/api/chat",
+        json={"message": "مرحبا", "history": [{"role": "user", "content": "x"}]},
+    )
+    assert legacy.status_code == 422
 
 
 def test_chat_returns_503_when_backend_fails(client, svc, monkeypatch):
