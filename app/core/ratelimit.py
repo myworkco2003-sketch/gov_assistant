@@ -1,3 +1,4 @@
+import ipaddress
 import time
 from collections import defaultdict, deque
 
@@ -7,12 +8,21 @@ from app.core.config import TRUST_PROXY
 
 
 def client_ip(request: Request) -> str:
-    """عنوان العميل. خلف proxy موثوق نأخذ آخر عنوان أضافه الـ proxy (يصعب تزويره)."""
+    """Resolve the client IP, trusting X-Forwarded-For only behind a trusted proxy."""
+    remote_ip = request.client.host if request.client else "unknown"
+
     if TRUST_PROXY:
         forwarded = request.headers.get("x-forwarded-for", "")
         if forwarded:
-            return forwarded.split(",")[-1].strip()
-    return request.client.host if request.client else "unknown"
+            # The trusted proxy must append the connecting peer as the rightmost value.
+            candidate = forwarded.split(",")[-1].strip()
+            try:
+                return str(ipaddress.ip_address(candidate))
+            except ValueError:
+                # Never fall back to a client-controlled value farther left in the chain.
+                pass
+
+    return remote_ip
 
 
 class RateLimiter:

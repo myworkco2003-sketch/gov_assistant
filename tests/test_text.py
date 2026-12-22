@@ -32,8 +32,17 @@ def test_intent_detected(question, expected):
     assert expected in intents(question)
 
 
+def test_where_to_apply_is_place_not_stages():
+    found = intents("وين أقدم طلب براءة ذمة؟")
+    assert found == ["place"]
+
+
+def test_how_to_apply_remains_stages():
+    found = intents("كيف أقدم شكوى؟")
+    assert found == ["stages"]
+
+
 def test_word_boundaries_prevent_false_matches():
-    # "المرسوم" يحتوي "رسوم" لكنه ليس سؤالًا عن الرسوم
     assert "fees" not in intents("شو المرسوم 66")
 
 

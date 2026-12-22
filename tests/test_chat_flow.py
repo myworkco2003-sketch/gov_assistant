@@ -1,4 +1,11 @@
-from tests.conftest import CATALOG, hit, run, service_index
+from app.services import chat_service as cs
+from tests.conftest import (
+    CATALOG,
+    hit,
+    run,
+    service_index,
+    service_index_containing,
+)
 
 
 def ask(svc, question, results, service_id=None):
@@ -11,8 +18,32 @@ def test_typo_in_service_name_is_understood(svc):
     assert result["mode"] == "direct"
     assert result["service_id"] == service_index("محلولة")
     assert result["sources"][0]["section"] == "مراحل التنفيذ"
-    # لا يكرر القسم المعروض بين الأزرار
     assert all(s["section"] != "stages" for s in result["suggestions"])
+
+
+def test_indemnity_question_uses_semantic_retrieval(svc):
+    index = service_index_containing("براءة ذمة")
+    result = ask(
+        svc,
+        "وين أقدم طلب براءة ذمة؟",
+        [hit("براءة ذمة", "requestPlace", 0.30)],
+    )
+    assert result["mode"] == "direct"
+    assert result["service_id"] == index
+    assert [source["section"] for source in result["sources"]] == ["مكان تقديم الخدمة"]
+    assert "إلكتروني" in result["answer"]
+    assert "ستتوفر" in result["answer"]
+    assert svc.fake_ollama.calls == 1
+    assert svc.fake.calls == 1
+
+
+def test_service_name_fast_path_does_not_call_embedding(svc):
+    index = service_index("محلولة")
+    result = ask(svc, "محلولة", [])
+    assert result["mode"] == "direct"
+    assert result["service_id"] == index
+    assert svc.fake_ollama.calls == 0
+    assert svc.fake.calls == 0
 
 
 def test_stages_are_shown_completely(svc):
@@ -23,13 +54,14 @@ def test_stages_are_shown_completely(svc):
 
 
 def test_followup_uses_previous_service_even_if_other_chunk_is_closer(svc):
-    # "قديش الرسوم" يقرّب قسم الرسوم في خدمة أخرى، لكن السؤال بلا موضوع
     other_fees = hit("تصريح دخول المركبات", "fees", 0.30)
     previous = service_index("محلولة")
     result = ask(svc, "قديش الرسوم؟", [other_fees], service_id=previous)
     assert result["mode"] == "direct"
     assert result["service_id"] == previous
     assert result["sources"][0]["section"] == "الرسوم"
+    assert svc.fake_ollama.calls == 0
+    assert svc.fake.calls == 0
 
 
 def test_section_only_question_without_context_asks_which_service(svc):
@@ -37,6 +69,7 @@ def test_section_only_question_without_context_asks_which_service(svc):
     assert result["mode"] == "clarify"
     assert result["suggestions"] == []
     assert "أي خدمة" in result["answer"]
+    assert svc.fake_ollama.calls == 0
 
 
 def test_followup_is_not_cached_across_contexts(svc):
@@ -45,14 +78,33 @@ def test_followup_is_not_cached_across_contexts(svc):
     assert first["service_id"] != second["service_id"]
 
 
-def test_far_result_is_rejected_and_logged(svc, tmp_path):
+def test_far_result_is_rejected_and_logged_in_development(svc, tmp_path, monkeypatch):
+    monkeypatch.setattr(cs, "APP_ENV", "development")
     result = ask(svc, "شو الطقس اليوم؟", [hit("تجديد الترخيص", "description", 0.66)])
     assert result["mode"] == "none" and result["answered"] is False
     assert "شو الطقس اليوم؟" in (tmp_path / "unanswered.log").read_text(encoding="utf-8")
 
 
+def test_unanswered_question_is_not_logged_in_production(svc, tmp_path, monkeypatch):
+    monkeypatch.setattr(cs, "APP_ENV", "production")
+    monkeypatch.setattr(cs, "LOG_UNANSWERED_QUESTIONS", False)
+    result = ask(svc, "شو الطقس اليوم؟", [hit("تجديد الترخيص", "description", 0.66)])
+    assert result["mode"] == "none" and result["answered"] is False
+    assert not (tmp_path / "unanswered.log").exists()
+
+
+def test_unanswered_question_can_be_logged_in_production_when_enabled(
+    svc, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(cs, "APP_ENV", "production")
+    monkeypatch.setattr(cs, "LOG_UNANSWERED_QUESTIONS", True)
+    result = ask(svc, "وين بقدم طلب غير موجود؟", [hit("تجديد الترخيص", "description", 0.66)])
+    assert result["mode"] == "none" and result["answered"] is False
+    log = (tmp_path / "unanswered.log").read_text(encoding="utf-8")
+    assert "وين بقدم طلب غير موجود؟" in log
+
+
 def test_grounding_rejects_passport_question(svc):
-    # مسافة مقبولة بالأرقام (0.50) لكن لا كلمة مشتركة مع الخدمة
     result = ask(svc, "كيف بجدد جواز السفر؟", [hit("تجديد الترخيص", "description", 0.50)])
     assert result["mode"] == "none"
 
@@ -84,7 +136,7 @@ def test_identical_question_is_served_from_cache(svc):
     first = ask(svc, "محلولة", results)
     second = ask(svc, "محلولة", results)
     assert first is second
-    assert svc.fake.calls == 1
+    assert svc.fake.calls == 0
 
 
 def test_stale_index_is_ignored(svc):

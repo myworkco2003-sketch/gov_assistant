@@ -16,7 +16,6 @@ SECTION_LABELS = {
     "link": "رابط الخدمة",
 }
 
-# القسم المقابل لكل حقل في بيانات الفهرس
 FIELD_TO_SECTION = {
     "description": "description",
     "papers": "papers",
@@ -31,6 +30,7 @@ FIELD_TO_SECTION = {
 }
 
 PLACE_FIELDS = [
+    ("requestPlace", "مكان تقديم الطلب"),
     ("electronicDirectorate", "المديرية المختصة"),
     ("directorate", "المديرية"),
     ("physicalPlace", "مكان تقديم الخدمة"),
@@ -45,8 +45,10 @@ SIMPLE_FIELDS = {
     "link": "serviceUrl",
 }
 
+
 def _stem(token: str) -> str:
     return token[2:] if token.startswith("ال") and len(token) > 4 else token
+
 
 _LIST_MARK = re.compile(r"^\s*(?:\d+\s*[\.\)\-–:]|[•\-\*·●])\s*")
 
@@ -99,6 +101,9 @@ class CatalogService:
                 for field, label in PLACE_FIELDS
                 if str(service.get(field, "")).strip()
             ]
+            description = str(service.get("description", "")).strip()
+            if lines and "ستتوفر" in description:
+                lines.append(f"ملاحظة حول الإتاحة: {description}")
             return "\n".join(lines) or None
 
         field = SIMPLE_FIELDS.get(key)
@@ -116,7 +121,7 @@ class CatalogService:
         return [key for key in SECTION_LABELS if self.render(index, key)]
 
     def match_name(self, message: str, cutoff: float = 0.85) -> tuple[int | None, float]:
-        """هل ذكر المستخدم اسم خدمة (حتى مع خطأ إملائي بسيط)؟"""
+        """هل ذكر المستخدم اسم الخدمة كاملاً (حتى مع خطأ إملائي بسيط)؟"""
         words = normalize_ar(message).split()
         best_index, best_score = None, 0.0
 

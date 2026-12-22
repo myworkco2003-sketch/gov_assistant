@@ -5,7 +5,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from app.core.config import BASE_DIR
+from app.core.config import BASE_DIR, EMBEDDING_DIMENSIONS, EMBED_MODEL
 from ingestion.loader import load_services
 from ingestion.normalizer import normalize_services
 from ingestion.chunker import chunk_services
@@ -65,6 +65,14 @@ def rebuild(version: str):
         raise RuntimeError(
             "لا يمكن إعادة بناء إصدار معتمد. أنشئ إصداراً جديداً."
         )
+
+    embedding_config = manifest.get("embedding", {})
+    configured_model = EMBED_MODEL.split(":", 1)[0].lower()
+    manifest_model = str(embedding_config.get("model", "")).split(":", 1)[0].lower()
+    if embedding_config.get("provider") != "ollama" or manifest_model != configured_model:
+        raise ValueError("إعداد نموذج Ollama لا يطابق نموذج الإصدار الموجود في manifest.")
+    if embedding_config.get("dimensions") != EMBEDDING_DIMENSIONS:
+        raise ValueError("أبعاد embedding في manifest لا تطابق EMBEDDING_DIMENSIONS.")
 
     source_path = BASE_DIR / manifest["source"]["file"]
 
@@ -142,6 +150,10 @@ def rebuild(version: str):
         )
 
     dimensions = len(embeddings[0])
+    if dimensions != EMBEDDING_DIMENSIONS:
+        raise RuntimeError(
+            f"Embedding dimensions are {dimensions}; expected {EMBEDDING_DIMENSIONS}."
+        )
 
     print(f"Embeddings created: {len(embeddings)}")
     print(f"Vector dimensions: {dimensions}")

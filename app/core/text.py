@@ -43,10 +43,16 @@ _INTENTS = [
 def detect_intents(normalized: str) -> list[str]:
     """الأقسام التي يسأل عنها المستخدم (أوراق، رسوم، خطوات...) بالترتيب."""
     found = [key for key, rx in _INTENTS if rx.search(normalized)]
+
+    # في تركيب «وين أقدم الطلب؟» المقصود مكان تقديمه، لا خطوات التقديم.
+    # أما «كيف أقدم الطلب؟» فتبقى ضمن مراحل التنفيذ.
+    tokens = set(normalized.split())
+    if "place" in found and ({"وين", "اين"} & tokens) and "stages" in found:
+        found.remove("stages")
+
     if len(found) > 1 and "description" in found:
         found.remove("description")
     return found
-
 
 
 _STOP_RAW = """شو ماذا ما هي هو هم كم قديش قداش اديش كيف وين اين متى ليش لماذا هل
