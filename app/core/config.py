@@ -8,6 +8,10 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(BASE_DIR / ".env", override=False)
 
 APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
+# Persist unanswered questions only when explicitly enabled in production.
+LOG_UNANSWERED_QUESTIONS = os.getenv(
+    "LOG_UNANSWERED_QUESTIONS", "true" if APP_ENV != "production" else "false"
+).strip().lower() in {"1", "true", "yes", "on"}
 APP_DEBUG = os.getenv("APP_DEBUG", "false").strip().lower() in {"1", "true", "yes", "on"}
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").strip().upper()
 
