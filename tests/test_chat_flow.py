@@ -84,7 +84,7 @@ def test_identical_question_is_served_from_cache(svc):
     first = ask(svc, "محلولة", results)
     second = ask(svc, "محلولة", results)
     assert first is second
-    assert svc.fake.calls == 1
+    assert svc.fake.calls == 0  # exact service-name match bypasses vector retrieval
 
 
 def test_stale_index_is_ignored(svc):
