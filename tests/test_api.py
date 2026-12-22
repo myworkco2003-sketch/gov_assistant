@@ -86,3 +86,30 @@ def test_chat_rate_limit_returns_429(client, svc, monkeypatch):
     codes = [client.post("/api/chat", json={"message": f"سؤال {i}"}).status_code for i in range(4)]
     assert codes[:2] == [200, 200] and codes[2:] == [429, 429]
     assert "retry-after" in client.post("/api/chat", json={"message": "x"}).headers
+
+
+
+def test_security_headers_are_added_to_api_and_widget(client):
+    health = client.get("/health")
+    assert health.headers["x-content-type-options"] == "nosniff"
+    assert health.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert health.headers["x-frame-options"] == "DENY"
+
+    api = client.get("/api/services")
+    assert api.status_code == 200
+    assert api.headers["x-content-type-options"] == "nosniff"
+
+    widget = client.get("/widget/demo.html")
+    assert widget.status_code == 200
+    assert widget.headers["x-frame-options"] == "DENY"
+
+
+def test_api_request_body_limit_rejects_oversized_content_length(client):
+    response = client.post(
+        "/api/chat",
+        content=b'{"message":"x"}',
+        headers={"content-type": "application/json", "content-length": "16385"},
+    )
+    assert response.status_code == 413
+    assert response.json() == {"detail": "Request body too large"}
+    assert response.headers["x-content-type-options"] == "nosniff"
