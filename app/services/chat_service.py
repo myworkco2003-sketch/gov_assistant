@@ -36,12 +36,21 @@ def record_index(metadata: dict) -> int | None:
 
 
 class ChatService:
-    def __init__(self):
-        self.ollama = OllamaService()
-        self.retrieval = RetrievalService()
-        self.catalog = CatalogService()
+    def __init__(self, ollama=None, retrieval=None, catalog=None):
+        # الاعتماديات قابلة للتبديل (الاختبارات تمرّر نسخًا وهمية)
+        self.ollama = ollama or OllamaService()
+        self.retrieval = retrieval or RetrievalService()
+        self.catalog = catalog or CatalogService()
         self.cache = TTLCache(CACHE_MAX_ITEMS, CACHE_TTL_SECONDS)
         self._stale_warned = False
+
+        # فحص مبكر: يفشل التشغيل فورًا إذا الفهرس غير مبني (بدل الفشل عند أول سؤال)
+        total = self.retrieval.count()
+        logger.info(
+            "تم تحميل %d خدمة و%d قطعة مفهرسة.",
+            len(self.catalog.services),
+            total,
+        )
 
     # ------------------------------------------------------------------
     # واجهات القائمة (بدون بحث وبدون Ollama)

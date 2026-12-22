@@ -1,0 +1,39 @@
+[
+  {"id": "stamp-papers", "q": "شو الأوراق المطلوبة لفض الختم عن مخالفة بناء؟",
+   "mode": "direct", "service": "الختم عن مخالفة", "section": "الأوراق المطلوبة"},
+
+  {"id": "dig-fees", "q": "كم رسوم تصريح حفر؟",
+   "mode": "direct", "service": "تصريح حفر", "section": "الرسوم", "contains": ["مجاني"]},
+
+  {"id": "old-city-fees", "q": "كم رسم دخول السيارة لدمشق القديمة للتجاري؟",
+   "mode": "direct", "service": "تصريح دخول المركبات", "section": "الرسوم", "contains": ["100,000"]},
+
+  {"id": "apartment-stages", "q": "شو خطوات بيان وضع شقة سكنية؟",
+   "mode": "direct", "service": "بيان وضع شقة سكنية", "section": "مراحل التنفيذ"},
+
+  {"id": "indemnity-place", "q": "وين أقدم طلب براءة ذمة؟",
+   "mode": "direct", "service": "براءة ذمة", "section": "مكان تقديم الخدمة"},
+
+  {"id": "complaint", "q": "كيف أقدم شكوى؟",
+   "mode": "direct", "service": "محلولة", "section": "مراحل التنفيذ", "contains": ["نوع الشكوى"]},
+
+  {"id": "complaint-typo", "q": "محلولية كيف أقدم؟",
+   "mode": "direct", "service": "محلولة", "section": "مراحل التنفيذ", "contains": ["نوع الشكوى"]},
+
+  {"id": "renew-license", "q": "كيف أجدد الترخيص؟",
+   "mode": "direct", "service": "تجديد الترخيص"},
+
+  {"id": "service-intro", "q": "محلولة",
+   "mode": "direct", "service": "محلولة"},
+
+  {"id": "followup-fees", "q": "قديش الرسوم؟", "after": "service-intro",
+   "mode": "direct", "service": "محلولة", "section": "الرسوم", "contains": ["مجاني"]},
+
+  {"id": "no-context-fees", "q": "قديش الرسوم؟",
+   "mode": "clarify"},
+
+  {"id": "out-passport", "q": "كيف بجدد جواز السفر؟", "mode": "none"},
+  {"id": "out-weather", "q": "شو الطقس اليوم؟", "mode": "none"},
+  {"id": "out-politics", "q": "مين رئيس الوزراء؟", "mode": "none"},
+  {"id": "out-cooking", "q": "كيف بطبخ مجدرة؟", "mode": "none"}
+]

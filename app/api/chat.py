@@ -1,4 +1,5 @@
 import logging
+from functools import lru_cache
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -12,16 +13,23 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["Chat"])
 
-chat_service = ChatService()
-
 chat_limiter = RateLimiter(RATE_LIMIT_CHAT_PER_MINUTE)
 read_limiter = RateLimiter(RATE_LIMIT_READ_PER_MINUTE)
 
 
+@lru_cache
+def get_chat_service() -> ChatService:
+    """نسخة واحدة من الخدمة. تُنشأ عند الإقلاع (انظر lifespan في main.py)."""
+    return ChatService()
+
+
 @router.post("/chat", dependencies=[Depends(chat_limiter)])
-async def chat(request: ChatRequest):
+async def chat(
+    request: ChatRequest,
+    service: ChatService = Depends(get_chat_service),
+):
     try:
-        return await chat_service.answer(
+        return await service.answer(
             message=request.message,
             service_id=request.service_id,
         )
@@ -36,16 +44,20 @@ async def chat(request: ChatRequest):
 
 
 @router.get("/services", dependencies=[Depends(read_limiter)])
-async def list_services():
-    return chat_service.list_services()
+async def list_services(service: ChatService = Depends(get_chat_service)):
+    return service.list_services()
 
 
 @router.get(
     "/services/{service_id}/sections/{section}",
     dependencies=[Depends(read_limiter)],
 )
-async def service_section(service_id: int, section: str):
-    result = chat_service.section_answer(service_id, section)
+async def service_section(
+    service_id: int,
+    section: str,
+    service: ChatService = Depends(get_chat_service),
+):
+    result = service.section_answer(service_id, section)
 
     if result is None:
         raise HTTPException(status_code=404, detail="الخدمة أو القسم غير موجود.")

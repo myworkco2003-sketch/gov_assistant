@@ -5,8 +5,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.api.chat import chat_service, router
 from app.core.config import ALLOWED_ORIGINS, APP_ENV, BASE_DIR, LOG_LEVEL
+from app.api.chat import get_chat_service, router
 
 
 logging.basicConfig(
@@ -22,9 +22,12 @@ IS_PRODUCTION = APP_ENV == "production"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # يُنشأ هنا (وليس عند الاستيراد) ليفشل التشغيل مبكرًا إذا الفهرس غير جاهز
+    service = get_chat_service()
+
     yield
 
-    await chat_service.close()
+    await service.close()
 
 
 app = FastAPI(
