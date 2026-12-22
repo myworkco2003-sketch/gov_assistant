@@ -92,6 +92,17 @@ def test_unanswered_question_is_not_logged_in_production(svc, tmp_path, monkeypa
     assert not (tmp_path / "unanswered.log").exists()
 
 
+def test_unanswered_question_can_be_logged_in_production_when_enabled(
+    svc, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(cs, "APP_ENV", "production")
+    monkeypatch.setattr(cs, "LOG_UNANSWERED_QUESTIONS", True)
+    result = ask(svc, "وين بقدم طلب غير موجود؟", [hit("تجديد الترخيص", "description", 0.66)])
+    assert result["mode"] == "none" and result["answered"] is False
+    log = (tmp_path / "unanswered.log").read_text(encoding="utf-8")
+    assert "وين بقدم طلب غير موجود؟" in log
+
+
 def test_grounding_rejects_passport_question(svc):
     result = ask(svc, "كيف بجدد جواز السفر؟", [hit("تجديد الترخيص", "description", 0.50)])
     assert result["mode"] == "none"
