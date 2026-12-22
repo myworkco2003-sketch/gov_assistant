@@ -104,7 +104,7 @@ def test_section_answer_validation(svc):
 
 
 def test_free_text_search_passes_original_query_to_hybrid_retrieval(svc):
-    result = ask(svc, "شو الإجراءات المطلوبة للموقع؟", [hit("تصريح حفر", "description", 0.30)])
+    result = ask(svc, "بدي معلومات عن النشاط التجاري", [hit("تصريح حفر", "description", 0.30)])
     assert result["mode"] == "direct"
     assert svc.embedding.calls == 1
     assert svc.fake.last_query_text == "شو الإجراءات المطلوبة للموقع؟"
