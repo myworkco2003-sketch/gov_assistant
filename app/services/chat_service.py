@@ -4,6 +4,7 @@ from datetime import datetime
 
 from app.core.config import (
     AMBIGUITY_MARGIN,
+    APP_ENV,
     APP_DEBUG,
     CACHE_MAX_ITEMS,
     CACHE_TTL_SECONDS,
@@ -264,6 +265,10 @@ class ChatService:
         }
 
     def _log_unanswered(self, message: str):
+        # Citizen questions may contain personal data; never persist them in production.
+        if APP_ENV == "production":
+            return
+
         try:
             UNANSWERED_LOG.parent.mkdir(parents=True, exist_ok=True)
             with UNANSWERED_LOG.open("a", encoding="utf-8") as file:
