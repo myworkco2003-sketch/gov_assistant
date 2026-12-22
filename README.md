@@ -9,7 +9,7 @@
 ## 1. حالة المشروع
 
 ### منفّذ ويعمل
-- بحث دلالي (embeddings) في قاعدة معرفة الخدمات.
+- بحث هجين يجمع Embeddings محلية عبر FastEmbed مع BM25 للكلمات المفتاحية.
 - إجابات **مباشرة من المحتوى الأصلي بدون نموذج توليد** (المرحلة 1): الأوراق، الرسوم، الخطوات، المكان، الرابط، الوصف.
 - قائمة اختيار (أزرار) تعمل بدون أي نموذج.
 - فهم الأخطاء الإملائية في أسماء الخدمات (مثل: محلولية ← محلولة).
@@ -33,7 +33,7 @@
 
 ## 2. كيف يعمل
 
-لا يوجد نموذج لغوي في المرحلة 1. النموذج الوحيد هو `bge-m3` (عبر Ollama) لتحويل نص السؤال إلى متجه (embedding) من أجل البحث.
+لا يوجد نموذج لغوي في المرحلة 1. يُستخدم FastEmbed محلياً مع نموذج متعدد اللغات لتحويل السؤال إلى متجه. لا حاجة إلى Ollama.
 
 ```
 المواطن
@@ -43,8 +43,8 @@
    │
    └─ يكتب سؤالًا ─────────────────► POST /api/chat
                                        1) توحيد النص + فحص الكاش
-                                       2) embedding للسؤال (Ollama/bge-m3)
-                                       3) بحث في Chroma: أقرب 8 قطع، وأفضل نتيجة لكل خدمة
+                                       2) embedding للسؤال (FastEmbed / ONNX)
+                                       3) بحث هجين: Chroma للبحث الدلالي + BM25 لتعزيز الكلمات الدقيقة
                                        4) استخراج القسم المطلوب من الكلمات (رسوم/أوراق/خطوات...)
                                        5) اختيار الخدمة (القواعد أدناه)
                                        6) عرض نص القسم من services-list.js الأصلي + أزرار الأقسام الأخرى
@@ -91,7 +91,7 @@ app/
   services/chat_service.py     المنسّق: الكاش، البحث، اختيار الخدمة، بناء الرد
   services/catalog_service.py  قراءة ملف الخدمات الأصلي وعرض الأقسام + مطابقة الأسماء
   services/retrieval_service.py  البحث في Chroma
-  services/ollama_service.py     الاتصال بـ Ollama (embeddings)
+  services/embedding_service.py  تضمين محلي عبر FastEmbed
   services/cache.py        كاش TTL في الذاكرة
 ingestion/                 loader → normalizer → chunker → embedder → indexer
 scripts/rebuild_index.py   بناء إصدار معرفة جديد
@@ -109,15 +109,15 @@ logs/                        unanswered.log (لا يُرفع إلى Git)
 
 ## 4. التشغيل المحلي
 
-**المتطلبات:** Python 3.11+، و[Ollama](https://ollama.com) مثبّت ويعمل.
+**المتطلبات:** Python 3.11+ فقط. لا حاجة إلى Ollama أو GPU.
 
 ```
-ollama pull bge-m3
+
 python -m venv venv
 venv\Scripts\activate            # لينكس/ماك: source venv/bin/activate
 pip install -r requirements.txt
 copy .env.example .env           # لينكس/ماك: cp .env.example .env  ثم عدّل القيم
-python -m scripts.rebuild_index --version 1.0.0
+python -m scripts.rebuild_index --version 1.1.0
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -137,9 +137,9 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 ### من `.env`
 | المتغير | القيمة المعتمدة | المعنى |
 |---|---|---|
-| `OLLAMA_URL` | `http://localhost:11434` | عنوان Ollama. إذا بدأ بـ `https` يلزم `OLLAMA_USERNAME` و`OLLAMA_PASSWORD` |
-| `EMBED_MODEL` | `bge-m3` | يجب أن يطابق النموذج الذي بُني به الفهرس |
-| `KNOWLEDGE_RELEASE` | `1.0.0` | إصدار المعرفة المستخدم |
+| `EMBED_MODEL` | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | نموذج FastEmbed المحلي؛ يجب أن يطابق manifest |
+| `EMBEDDING_THREADS` | `2` | عدد خيوط ONNX |
+| `KNOWLEDGE_RELEASE` | `1.1.0` | إصدار المعرفة المستخدم |
 | `MAX_DISTANCE` | `0.55` | أقصى مسافة مقبولة. أعلى: أسئلة أكثر لكن خطر جواب خاطئ. أقل: أدق لكن رفض أكثر |
 | `GROUNDING_DISTANCE` | `0.40` | فوقها يُشترط تشارك كلمة مع الخدمة |
 | `AMBIGUITY_MARGIN` | `0.04` | فرق المسافة بين خدمتين لاعتبار السؤال غامضًا |
@@ -195,7 +195,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 - `suggestions`: أزرار يعرضها العميل، والضغط عليها يستدعي `GET /api/services/{service_id}/sections/{section}`.
 - `service_id` في الرد يحفظه العميل ويرسله مع السؤال التالي.
 - النص يصل بصيغة بسيطة: `**نص**` غامق و`\n` سطر جديد. **العميل يجب أن يعقّم النص (escape HTML)** قبل عرضه.
-- أخطاء: `429` تجاوز الحد، `503` تعذر المعالجة (مثلًا Ollama متوقف)، `404` خدمة أو قسم غير موجود.
+- أخطاء: `429` تجاوز الحد، `503` تعذر المعالجة (مثلًا فشل نموذج التضمين أو الفهرس)، `404` خدمة أو قسم غير موجود.
 
 ---
 
@@ -245,7 +245,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 ## 9. المعايرة (ضبط حدود البحث)
 
-نتيجة آخر معايرة (كانون الأول 2026، `bge-m3`):
+نتيجة معايرة BGE-M3 القديمة لا تنطبق على FastEmbed. يجب إجراء معايرة جديدة للإصدار 1.1.0 قبل اعتماده.
 
 | النوع | المسافات |
 |---|---|
@@ -292,16 +292,16 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 | 2 (إن تقرر) | إضافة نموذج محادثة للأسئلة المركّبة | كرت NVIDIA بذاكرة 16 إلى 24 GB، ورام 32 GB، ويُفضَّل vLLM بدل Ollama للتزامن |
 
 **أساسيات:**
-- Ubuntu 22.04/24.04 LTS، و`Ollama` (المرحلة 1: لـ `bge-m3` فقط).
+- Ubuntu 22.04/24.04 LTS، Python 3.11+، وملفات نموذج FastEmbed المحلية.
 - تشغيل التطبيق كخدمة systemd بمستخدم غير root، و**عامل واحد (worker)** (الكاش وحد الطلبات والفهرس المحلي في الذاكرة).
-- **nginx** أمام التطبيق (HTTPS)، والتطبيق وOllama يستمعان على `127.0.0.1` فقط، ولا يُفتح غير المنفذ 443.
+- **nginx** أمام التطبيق (HTTPS)، والتطبيق يستمع على `127.0.0.1` فقط، ولا يُفتح غير المنفذ 443.
 - في nginx اجعل `X-Forwarded-For` = `$remote_addr` (لا تُلحق به)، وفعّل `TRUST_PROXY=true`.
 - قبل الإنتاج: احذف تقديم `/test` من `app/main.py` (واجهات التجربة غير مخصصة للعموم).
 
 ```
 [Unit]
 Description=Damascus Government Assistant
-After=network.target ollama.service
+After=network.target
 
 [Service]
 User=assistant
@@ -367,3 +367,16 @@ WantedBy=multi-user.target
 
 
 هي اخر نسخة فيها المشروع شغال مع ايمبدنغ و اولاما وداتا بيز
+
+---
+
+## FastEmbed migration (release 1.1.0)
+
+تمت إضافة مسار ترحيل مستقل في الفرع `refactor/fastembed-hybrid-retrieval`:
+- FastEmbed بدل Ollama، مع نموذج multilingual dense بحجم 384.
+- ChromaDB مستمر كما هو.
+- BM25 كإشارة lexical إضافية مع البحث الدلالي.
+- فحص SHA-256 للمصدر وتوافق النموذج وأبعاد الفهرس عند بدء التشغيل.
+- الإصدار القديم 1.0.0 لا يُحذف ولا يُعدّل.
+
+راجع `docs/FASTEMBED_MIGRATION.md` لتعليمات البناء والاختبار. الإصدار 1.1.0 يبقى draft حتى تنفيذ المعايرة اليدوية واختبارات التكامل على بيئة فعلية.
