@@ -33,7 +33,7 @@ def test_client_ip_ignores_forwarded_header_when_proxy_trust_is_disabled(monkeyp
     assert ratelimit.client_ip(request) == "192.0.2.25"
 
 
-def test_client_ip_uses_rightmost_valid_forwarded_ip_when_proxy_is_trusted(monkeypatch):
+def test_client_ip_uses_rightmost_forwarded_ip_when_proxy_is_trusted(monkeypatch):
     monkeypatch.setattr(ratelimit, "TRUST_PROXY", True)
     request = make_request(
         {"x-forwarded-for": "198.51.100.10, 203.0.113.7"}
@@ -46,7 +46,7 @@ def test_client_ip_falls_back_to_remote_ip_for_malformed_forwarded_header(monkey
     monkeypatch.setattr(ratelimit, "TRUST_PROXY", True)
     request = make_request({"x-forwarded-for": "198.51.100.10, "})
 
-    assert ratelimit.client_ip(request) == "198.51.100.10"
+    assert ratelimit.client_ip(request) == "192.0.2.25"
 
 
 def test_client_ip_falls_back_when_forwarded_header_has_no_valid_ip(monkeypatch):
