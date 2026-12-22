@@ -302,7 +302,7 @@ knowledge/services/services-list.js
 
 ## أدلة التشغيل والتسليم
 
-- دليل متطلبات السيرفر والتثبيت والتشغيل والإدارة والنسخ الاحتياطي: [docs/DEPLOYMENT-HANDOVER.md](docs/DEPLOYMENT-HANDOVER.md)
+- **دليل تسليم المشروع باللغة العربية:** متطلبات الخادم، المكونات، التثبيت، التشغيل، الأمان، النسخ الاحتياطي والصيانة: [docs/DEPLOYMENT-HANDOVER.md](docs/DEPLOYMENT-HANDOVER.md)
 
 ## روابط المشروع
 
