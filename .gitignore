@@ -1,7 +1,7 @@
 # Environment variables
 .env
 .env.*
-.env.example
+!.env.example
 
 # Python
 __pycache__/
@@ -20,6 +20,7 @@ logs/*.log
 # Generated vector databases
 storage/releases/*/chroma/
 storage/chroma/
+storage/models/fastembed/
 
 # IDE
 .vscode/
