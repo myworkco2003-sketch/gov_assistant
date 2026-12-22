@@ -26,6 +26,8 @@ def test_partial_official_service_name_is_matched_without_embedding(svc):
     assert result["mode"] == "direct"
     assert result["service_id"] == index
     assert [source["section"] for source in result["sources"]] == ["مكان تقديم الخدمة"]
+    assert "إلكتروني" in result["answer"]
+    assert "ستتوفر" in result["answer"]
     assert svc.fake_ollama.calls == 0
     assert svc.fake.calls == 0
 
