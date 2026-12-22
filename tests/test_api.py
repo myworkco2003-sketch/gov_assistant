@@ -101,7 +101,8 @@ def test_security_headers_are_added_to_api_and_widget(client):
 
     widget = client.get("/widget/demo.html")
     assert widget.status_code == 200
-    assert widget.headers["x-frame-options"] == "DENY"
+    # Cross-origin sites must remain able to embed the widget.
+    assert "x-frame-options" not in widget.headers
 
 
 def test_api_request_body_limit_rejects_oversized_content_length(client):
