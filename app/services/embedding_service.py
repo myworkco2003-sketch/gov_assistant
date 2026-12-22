@@ -36,8 +36,8 @@ class EmbeddingService:
     def _embed_sync(self, texts: list[str]) -> list[list[float]]:
         if not texts:
             return []
+        model = self._get_model()
         with self._lock:
-            model = self._get_model()
             return [vector.tolist() for vector in model.embed(texts)]
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
