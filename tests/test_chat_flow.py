@@ -1,3 +1,4 @@
+from app.services import chat_service as cs
 from tests.conftest import (
     CATALOG,
     hit,
@@ -77,10 +78,18 @@ def test_followup_is_not_cached_across_contexts(svc):
     assert first["service_id"] != second["service_id"]
 
 
-def test_far_result_is_rejected_and_logged(svc, tmp_path):
+def test_far_result_is_rejected_and_logged_in_development(svc, tmp_path, monkeypatch):
+    monkeypatch.setattr(cs, "APP_ENV", "development")
     result = ask(svc, "شو الطقس اليوم؟", [hit("تجديد الترخيص", "description", 0.66)])
     assert result["mode"] == "none" and result["answered"] is False
     assert "شو الطقس اليوم؟" in (tmp_path / "unanswered.log").read_text(encoding="utf-8")
+
+
+def test_unanswered_question_is_not_logged_in_production(svc, tmp_path, monkeypatch):
+    monkeypatch.setattr(cs, "APP_ENV", "production")
+    result = ask(svc, "شو الطقس اليوم؟", [hit("تجديد الترخيص", "description", 0.66)])
+    assert result["mode"] == "none" and result["answered"] is False
+    assert not (tmp_path / "unanswered.log").exists()
 
 
 def test_grounding_rejects_passport_question(svc):
