@@ -30,6 +30,7 @@ FIELD_TO_SECTION = {
 }
 
 PLACE_FIELDS = [
+    ("requestPlace", "مكان تقديم الطلب"),
     ("electronicDirectorate", "المديرية المختصة"),
     ("directorate", "المديرية"),
     ("physicalPlace", "مكان تقديم الخدمة"),
