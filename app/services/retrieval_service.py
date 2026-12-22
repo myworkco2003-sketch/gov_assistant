@@ -93,7 +93,7 @@ class RetrievalService:
                     f"Knowledge collection '{self.collection_name}' is empty."
                 )
 
-            sample = collection.peek(limit=1).get("embeddings")
+            sample = collection.get(limit=1, include=["embeddings"]).get("embeddings")
             if sample is None or len(sample) == 0 or len(sample[0]) != EMBEDDING_DIMENSIONS:
                 actual = len(sample[0]) if sample is not None and len(sample) else "missing"
                 raise RuntimeError(
