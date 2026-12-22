@@ -14,7 +14,7 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )
 
-# httpx يسجّل كل طلب إلى Ollama على مستوى INFO: نخفضه لتقليل الضجيج
+# نخفض سجلات عميل HTTP لتقليل الضجيج.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 IS_PRODUCTION = APP_ENV == "production"
