@@ -1,21 +1,20 @@
 import asyncio
-
 import pytest
 from fastapi.testclient import TestClient
 
 from app.services import chat_service as cs
 from ingestion.chunker import chunk_services
 
-
-# ---------------------------------------------------------------
-# نسخ وهمية: الاختبارات لا تحتاج Ollama ولا فهرس Chroma
-# ---------------------------------------------------------------
 CATALOG = cs.CatalogService()
 CHUNKS = chunk_services(CATALOG.services)
 
 
-class FakeOllama:
+class FakeEmbedding:
+    def __init__(self):
+        self.calls = 0
+
     async def embed(self, texts):
+        self.calls += 1
         return [[0.1] for _ in texts]
 
     async def close(self):
@@ -23,22 +22,21 @@ class FakeOllama:
 
 
 class FakeRetrieval:
-    """نتائج البحث تحددها كل حالة اختبار بنفسها (المسافة جزء من السيناريو)."""
-
     def __init__(self):
         self.results = []
         self.calls = 0
+        self.last_query_text = None
 
     def count(self):
         return len(CHUNKS)
 
-    def search(self, query_embedding, top_k):
+    def search(self, query_embedding, top_k, query_text=None):
         self.calls += 1
+        self.last_query_text = query_text
         return self.results[:top_k]
 
 
 def service_index(name: str) -> int:
-    """رقم الخدمة باسمها الدقيق (كما في ملف الخدمات)."""
     for i, service in enumerate(CATALOG.services):
         if service["name"] == name:
             return i
@@ -46,15 +44,10 @@ def service_index(name: str) -> int:
 
 
 def hit(name_part: str, field: str, distance: float) -> dict:
-    """نتيجة بحث وهمية: قطعة حقيقية من خدمة اسمها يحتوي name_part."""
     for chunk in CHUNKS:
         meta = chunk["metadata"]
         if name_part in meta["service"] and meta["field"] == field:
-            return {
-                "document": chunk["document"],
-                "metadata": meta,
-                "distance": distance,
-            }
+            return {"document": chunk["document"], "metadata": meta, "distance": distance}
     raise LookupError(f"{name_part}/{field}")
 
 
@@ -66,12 +59,10 @@ def run(coro):
 def svc(tmp_path, monkeypatch):
     monkeypatch.setattr(cs, "UNANSWERED_LOG", tmp_path / "unanswered.log")
     retrieval = FakeRetrieval()
-    service = cs.ChatService(
-        ollama=FakeOllama(),
-        retrieval=retrieval,
-        catalog=CATALOG,
-    )
+    embedding = FakeEmbedding()
+    service = cs.ChatService(embedding=embedding, retrieval=retrieval, catalog=CATALOG)
     service.fake = retrieval
+    service.embedding_fake = embedding
     return service
 
 
@@ -79,12 +70,8 @@ def svc(tmp_path, monkeypatch):
 def client(svc):
     from app.api import chat as api_chat
     from app.main import app
-
     api_chat.chat_limiter._hits.clear()
     api_chat.read_limiter._hits.clear()
     app.dependency_overrides[api_chat.get_chat_service] = lambda: svc
-
-    # بدون "with": لا يُشغَّل lifespan (لا ينشئ الخدمة الحقيقية)
     yield TestClient(app)
-
     app.dependency_overrides.clear()

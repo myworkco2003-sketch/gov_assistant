@@ -84,7 +84,8 @@ def test_identical_question_is_served_from_cache(svc):
     first = ask(svc, "محلولة", results)
     second = ask(svc, "محلولة", results)
     assert first is second
-    assert svc.fake.calls == 1
+    assert svc.fake.calls == 0  # exact service-name match bypasses vector retrieval
+    assert svc.embedding.calls == 0
 
 
 def test_stale_index_is_ignored(svc):
@@ -100,3 +101,10 @@ def test_section_answer_validation(svc):
     assert svc.section_answer(idx, "fees")["mode"] == "direct"
     assert svc.section_answer(10**6, "fees") is None
     assert svc.section_answer(idx, "nonsense") is None
+
+
+def test_free_text_search_passes_original_query_to_hybrid_retrieval(svc):
+    result = ask(svc, "بدي معلومات عن النشاط التجاري", [hit("تصريح حفر", "description", 0.30)])
+    assert result["mode"] == "direct"
+    assert svc.embedding.calls == 1
+    assert svc.fake.last_query_text == "بدي معلومات عن النشاط التجاري"

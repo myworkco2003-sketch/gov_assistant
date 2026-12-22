@@ -1,0 +1,40 @@
+{
+  "manifest_schema_version": 1,
+  "release": {
+    "version": "1.1.0",
+    "status": "draft",
+    "created_at": "2026-12-22T00:00:00+00:00",
+    "description": "FastEmbed multilingual dense embeddings with hybrid lexical retrieval"
+  },
+  "source": {
+    "file": "knowledge/services/services-list.js",
+    "format": "javascript-json5",
+    "sha256": "81f8800fc4ca631c3dac452974e3e64385503c1e47aed344865746911c10ac62"
+  },
+  "statistics": {
+    "total_services": 92,
+    "electronic_services": 75,
+    "paper_services": 17,
+    "total_chunks": 0
+  },
+  "embedding": {
+    "provider": "fastembed",
+    "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+    "dimensions": 384
+  },
+  "vector_database": {
+    "provider": "chromadb",
+    "collection": "services_v1_1",
+    "distance_metric": "cosine",
+    "path": "storage/releases/v1.1.0/chroma"
+  },
+  "chunking": {
+    "max_chunk_chars": 1200,
+    "strategy": "service_sections"
+  },
+  "retrieval": {
+    "strategy": "dense_vector_plus_bm25",
+    "lexical_weight": "small_distance_bonus",
+    "notes": "BM25 augments dense candidates; answers are rendered from the original services source."
+  }
+}

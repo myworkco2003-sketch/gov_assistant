@@ -1,6 +1,6 @@
 """تقييم المساعد على أسئلة حقيقية، وطباعة النتيجة (ونسبة النجاح).
 
-يحتاج: الخدمة شغّالة + Ollama + الفهرس مبني.
+يحتاج: الخدمة شغّالة + نموذج FastEmbed محمّل + فهرس الإصدار المحدد مبني.
 
     python -X utf8 -m scripts.eval > eval.txt
     python -X utf8 -m scripts.eval --url http://127.0.0.1:8000 --only complaint
