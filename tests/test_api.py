@@ -8,6 +8,10 @@ def test_health_and_widget_are_served(client):
     assert response.status_code == 200
     assert "gva-root" in response.text
 
+    demo = client.get("/widget/demo.html")
+    assert demo.status_code == 200
+    assert "/widget/assistant.js" in demo.text
+
 
 def test_services_list_and_sections(client):
     services = client.get("/api/services").json()
