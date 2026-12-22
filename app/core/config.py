@@ -34,6 +34,7 @@ ALLOWED_ORIGINS = [
     if origin.strip()
 ]
 MAX_MESSAGE_LENGTH = 500
+MAX_REQUEST_BODY_BYTES = int(os.getenv("MAX_REQUEST_BODY_BYTES", "16384"))
 
 LOGS_DIR = BASE_DIR / "logs"
 UNANSWERED_LOG = LOGS_DIR / "unanswered.log"
@@ -67,5 +68,7 @@ if MAX_DISTANCE < 0 or GROUNDING_DISTANCE < 0 or AMBIGUITY_MARGIN < 0:
     raise ValueError("Retrieval thresholds cannot be negative.")
 if SEARCH_K <= 0:
     raise ValueError("SEARCH_K must be greater than zero.")
+if MAX_REQUEST_BODY_BYTES <= 0:
+    raise ValueError("MAX_REQUEST_BODY_BYTES must be greater than zero.")
 
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
