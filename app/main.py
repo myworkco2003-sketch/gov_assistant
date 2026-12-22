@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.core.config import ALLOWED_ORIGINS, APP_ENV, BASE_DIR, LOG_LEVEL
+from app.core.config import ALLOWED_ORIGINS, APP_ENV, BASE_DIR, LOG_LEVEL, MAX_REQUEST_BODY_BYTES
 from app.api.chat import get_chat_service, router
 
 
@@ -18,6 +18,96 @@ logging.basicConfig(
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 IS_PRODUCTION = APP_ENV == "production"
+
+class RequestSecurityMiddleware:
+    """Bound API request bodies and add baseline browser security headers."""
+
+    SECURITY_HEADERS = (
+        (b"x-content-type-options", b"nosniff"),
+        (b"referrer-policy", b"strict-origin-when-cross-origin"),
+        (b"x-frame-options", b"DENY"),
+    )
+
+    def __init__(self, app, max_body_bytes: int):
+        self.app = app
+        self.max_body_bytes = max_body_bytes
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def secured_send(message):
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers", []))
+                existing = {key.lower() for key, _ in headers}
+                for key, value in self.SECURITY_HEADERS:
+                    if key not in existing:
+                        headers.append((key, value))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        path = scope.get("path", "")
+        if not path.startswith("/api/"):
+            await self.app(scope, receive, secured_send)
+            return
+
+        # Content-Length is an early-rejection optimization, not the enforcement
+        # mechanism: chunked and missing-length requests are counted below too.
+        content_length = None
+        for key, value in scope.get("headers", []):
+            if key.lower() == b"content-length":
+                try:
+                    content_length = int(value)
+                except (TypeError, ValueError):
+                    content_length = None
+                break
+        if content_length is not None and content_length > self.max_body_bytes:
+            await self._too_large(secured_send)
+            return
+
+        chunks = []
+        total = 0
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            if message["type"] != "http.request":
+                continue
+            body = message.get("body", b"")
+            total += len(body)
+            if total > self.max_body_bytes:
+                await self._too_large(secured_send)
+                return
+            chunks.append(message)
+            if not message.get("more_body", False):
+                break
+
+        index = 0
+
+        async def replay_receive():
+            nonlocal index
+            if index < len(chunks):
+                message = chunks[index]
+                index += 1
+                return message
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        await self.app(scope, replay_receive, secured_send)
+
+    @staticmethod
+    async def _too_large(send):
+        body = b'{"detail":"Request body too large"}'
+        await send({
+            "type": "http.response.start",
+            "status": 413,
+            "headers": [
+                (b"content-type", b"application/json"),
+                (b"content-length", str(len(body)).encode("ascii")),
+            ],
+        })
+        await send({"type": "http.response.body", "body": body})
+
 
 
 @asynccontextmanager
@@ -40,6 +130,8 @@ app = FastAPI(
     openapi_url=None if IS_PRODUCTION else "/openapi.json",
 )
 
+
+app.add_middleware(RequestSecurityMiddleware, max_body_bytes=MAX_REQUEST_BODY_BYTES)
 
 app.add_middleware(
     CORSMiddleware,
