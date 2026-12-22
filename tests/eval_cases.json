@@ -12,7 +12,8 @@
    "mode": "direct", "service": "بيان وضع شقة سكنية", "section": "مراحل التنفيذ"},
 
   {"id": "indemnity-place", "q": "وين أقدم طلب براءة ذمة؟",
-   "mode": "direct", "service": "براءة ذمة", "section": "مكان تقديم الخدمة"},
+   "mode": "direct", "service": "براءة ذمة", "section": "مكان تقديم الخدمة",
+   "contains": ["إلكتروني", "ستتوفر"]},
 
   {"id": "complaint", "q": "كيف أقدم شكوى؟",
    "mode": "direct", "service": "محلولة", "section": "مراحل التنفيذ", "contains": ["نوع الشكوى"]},
