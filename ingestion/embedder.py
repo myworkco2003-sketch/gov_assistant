@@ -1,10 +1,12 @@
+import math
 
 import httpx
 
 from app.core.config import (
-    OLLAMA_URL,
+    EMBEDDING_DIMENSIONS,
     EMBED_MODEL,
     LLM_TIMEOUT,
+    OLLAMA_URL,
 )
 
 
@@ -15,79 +17,44 @@ def embed_texts(
     texts: list[str],
     batch_size: int = BATCH_SIZE,
 ) -> list[list[float]]:
-    """
-    تحويل النصوص إلى Embeddings باستخدام Ollama وBGE-M3.
-    تتم المعالجة على دفعات.
-    """
-
+    """إنشاء BGE-M3 embeddings عبر Ollama على دفعات مع التحقق من الأبعاد."""
     if not texts:
         return []
-
     if batch_size < 1:
         raise ValueError("batch_size يجب أن يكون أكبر من صفر.")
 
     all_embeddings = []
-
-    with httpx.Client(
-        base_url=OLLAMA_URL,
-        timeout=LLM_TIMEOUT,
-    ) as client:
-
-        total_batches = (
-            len(texts) + batch_size - 1
-        ) // batch_size
-
+    with httpx.Client(base_url=OLLAMA_URL, timeout=LLM_TIMEOUT) as client:
+        total_batches = (len(texts) + batch_size - 1) // batch_size
         for start in range(0, len(texts), batch_size):
             batch = texts[start:start + batch_size]
-
             response = client.post(
                 "/api/embed",
-                json={
-                    "model": EMBED_MODEL,
-                    "input": batch,
-                },
+                json={"model": EMBED_MODEL, "input": batch},
             )
-
             response.raise_for_status()
+            embeddings = response.json().get("embeddings")
 
-            data = response.json()
-            embeddings = data.get("embeddings")
-
-            if not isinstance(embeddings, list):
-                raise ValueError(
-                    "استجابة Ollama لا تحتوي على embeddings صالحة."
-                )
-
-            if len(embeddings) != len(batch):
-                raise ValueError(
-                    "عدد المتجهات الناتجة لا يطابق عدد النصوص المرسلة."
-                )
+            if not isinstance(embeddings, list) or len(embeddings) != len(batch):
+                raise ValueError("استجابة Ollama لا تحتوي العدد المتوقع من embeddings.")
 
             for embedding in embeddings:
-                if (
-                    not isinstance(embedding, list)
-                    or not embedding
-                    or not all(
-                        isinstance(value, (int, float))
-                        for value in embedding
-                    )
-                ):
+                if not isinstance(embedding, list) or len(embedding) != EMBEDDING_DIMENSIONS:
                     raise ValueError(
-                        "Ollama أعاد متجهاً رقمياً غير صالح."
+                        f"أبعاد embedding غير صحيحة؛ المتوقع {EMBEDDING_DIMENSIONS}."
                     )
+                if not all(
+                    isinstance(value, (int, float)) and math.isfinite(value)
+                    for value in embedding
+                ):
+                    raise ValueError("Ollama أعاد متجهاً يحتوي قيماً غير رقمية أو غير منتهية.")
 
             all_embeddings.extend(embeddings)
-
-            batch_number = start // batch_size + 1
-
             print(
-                f"Embedding batch {batch_number}/{total_batches} "
+                f"Embedding batch {start // batch_size + 1}/{total_batches} "
                 f"({len(all_embeddings)}/{len(texts)})"
             )
 
     if len(all_embeddings) != len(texts):
-        raise RuntimeError(
-            "لم يتم إنشاء Embedding لكل المقاطع."
-        )
-
+        raise RuntimeError("لم يتم إنشاء Embedding لكل المقاطع.")
     return all_embeddings
