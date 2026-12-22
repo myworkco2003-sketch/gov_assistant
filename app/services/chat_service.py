@@ -6,6 +6,7 @@ from app.core.config import (
     AMBIGUITY_MARGIN,
     APP_ENV,
     APP_DEBUG,
+    LOG_UNANSWERED_QUESTIONS,
     CACHE_MAX_ITEMS,
     CACHE_TTL_SECONDS,
     CONTACT_TEXT,
@@ -265,8 +266,8 @@ class ChatService:
         }
 
     def _log_unanswered(self, message: str):
-        # Citizen questions may contain personal data; never persist them in production.
-        if APP_ENV == "production":
+        # Citizen questions may contain personal data; production logging is opt-in.
+        if not LOG_UNANSWERED_QUESTIONS:
             return
 
         try:
