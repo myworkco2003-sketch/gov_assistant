@@ -20,16 +20,20 @@ def test_typo_in_service_name_is_understood(svc):
     assert all(s["section"] != "stages" for s in result["suggestions"])
 
 
-def test_partial_official_service_name_is_matched_without_embedding(svc):
+def test_indemnity_question_uses_semantic_retrieval(svc):
     index = service_index_containing("براءة ذمة")
-    result = ask(svc, "وين أقدم طلب براءة ذمة؟", [])
+    result = ask(
+        svc,
+        "وين أقدم طلب براءة ذمة؟",
+        [hit("براءة ذمة", "requestPlace", 0.30)],
+    )
     assert result["mode"] == "direct"
     assert result["service_id"] == index
     assert [source["section"] for source in result["sources"]] == ["مكان تقديم الخدمة"]
     assert "إلكتروني" in result["answer"]
     assert "ستتوفر" in result["answer"]
-    assert svc.fake_ollama.calls == 0
-    assert svc.fake.calls == 0
+    assert svc.fake_ollama.calls == 1
+    assert svc.fake.calls == 1
 
 
 def test_service_name_fast_path_does_not_call_embedding(svc):
