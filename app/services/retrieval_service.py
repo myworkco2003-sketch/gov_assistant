@@ -93,9 +93,9 @@ class RetrievalService:
                     f"Knowledge collection '{self.collection_name}' is empty."
                 )
 
-            sample = collection.peek(limit=1).get("embeddings") or []
-            if not sample or len(sample[0]) != EMBEDDING_DIMENSIONS:
-                actual = len(sample[0]) if sample else "missing"
+            sample = collection.peek(limit=1).get("embeddings")
+            if sample is None or len(sample) == 0 or len(sample[0]) != EMBEDDING_DIMENSIONS:
+                actual = len(sample[0]) if sample is not None and len(sample) else "missing"
                 raise RuntimeError(
                     f"Stored vector dimension is {actual}; expected {EMBEDDING_DIMENSIONS}."
                 )
