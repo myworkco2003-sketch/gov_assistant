@@ -44,7 +44,6 @@ class ChatService:
         self.cache = TTLCache(CACHE_MAX_ITEMS, CACHE_TTL_SECONDS)
         self._stale_warned = False
 
-        # فحص مبكر: يفشل التشغيل فورًا إذا الفهرس غير مبني (بدل الفشل عند أول سؤال)
         total = self.retrieval.count()
         logger.info(
             "تم تحميل %d خدمة و%d قطعة مفهرسة.",
@@ -52,9 +51,6 @@ class ChatService:
             total,
         )
 
-    # ------------------------------------------------------------------
-    # واجهات القائمة (بدون بحث وبدون Ollama)
-    # ------------------------------------------------------------------
     def list_services(self) -> list[dict]:
         return self.catalog.list_services()
 
@@ -63,61 +59,63 @@ class ChatService:
             return None
         return self._build_direct(service_id, [section])
 
-    # ------------------------------------------------------------------
-    # الرد على سؤال حر
-    # ------------------------------------------------------------------
     async def answer(
         self,
         message: str,
         service_id: int | None = None,
     ) -> dict:
         key = normalize_ar(message)
-
         cached = self.cache.get(key)
         if cached is not None:
             if cached["mode"] == "none":
                 self._log_unanswered(message)
             return cached
 
-        embeddings = await self.ollama.embed([message])
-        if not embeddings:
-            raise RuntimeError("لم يتم إنشاء embedding للسؤال.")
-
-        found = self.retrieval.search(embeddings[0], top_k=SEARCH_K)
-        ranked = self._rank_services(found)
-
-        best_idx, best_item = ranked[0] if ranked else (None, None)
-        best_distance = best_item["distance"] if best_item else None
-
         intents = detect_intents(key)
         words = content_words(key)
         name_idx, _ = self.catalog.match_name(message)
         used_context = False
-        chosen = None
+        best_idx = None
+        best_item = None
+        best_distance = None
 
+        # المسارات الحتمية لا تحتاج اتصالاً بـ Ollama أو بحثاً في Chroma.
         if name_idx is not None:
-            # المواطن ذكر اسم الخدمة (حتى مع خطأ إملائي بسيط)
             chosen = name_idx
         elif intents and not words:
-            # سؤال عن قسم فقط (قديش الرسوم؟): الخدمة من الرد السابق
             if self.catalog.get(service_id) is not None:
                 chosen, used_context = service_id, True
             else:
-                return self._ask_service()
-        elif best_idx is not None and best_distance <= MAX_DISTANCE:
-            # مسافة بعيدة نسبيًا: نشترط وجود كلمة مشتركة مع الخدمة
-            if best_distance > GROUNDING_DISTANCE and not self.catalog.is_grounded(best_idx, words):
-                chosen = None
-            else:
-                chosen = best_idx
+                return self._with_debug(
+                    self._ask_service(), None, None, name_idx, intents, False
+                )
+        else:
+            embeddings = await self.ollama.embed([message])
+            if not embeddings:
+                raise RuntimeError("لم يتم إنشاء embedding للسؤال.")
+
+            found = self.retrieval.search(embeddings[0], top_k=SEARCH_K)
+            ranked = self._rank_services(found)
+            best_idx, best_item = ranked[0] if ranked else (None, None)
+            best_distance = best_item["distance"] if best_item else None
+            chosen = None
+
+            if best_idx is not None and best_distance <= MAX_DISTANCE:
                 if (
-                    len(ranked) > 1
-                    and ranked[1][1]["distance"] - best_distance < AMBIGUITY_MARGIN
+                    best_distance > GROUNDING_DISTANCE
+                    and not self.catalog.is_grounded(best_idx, words)
                 ):
-                    return self._with_debug(
-                        self._clarify(ranked, intents, best_distance),
-                        best_distance, best_idx, name_idx, intents, used_context,
-                    )
+                    chosen = None
+                else:
+                    chosen = best_idx
+                    if (
+                        len(ranked) > 1
+                        and ranked[1][1]["distance"] - best_distance < AMBIGUITY_MARGIN
+                    ):
+                        result = self._clarify(ranked, intents, best_distance)
+                        return self._with_debug(
+                            result, best_distance, best_idx, name_idx, intents, used_context
+                        )
 
         if chosen is None:
             self._log_unanswered(message)
@@ -133,7 +131,9 @@ class ChatService:
                 "answered": False,
             }
             self.cache.set(key, result)
-            return self._with_debug(result, best_distance, best_idx, name_idx, intents, used_context)
+            return self._with_debug(
+                result, best_distance, best_idx, name_idx, intents, used_context
+            )
 
         if intents:
             sections = intents[:3]
@@ -144,19 +144,16 @@ class ChatService:
             sections = ["description"]
 
         result = self._build_direct(chosen, sections)
-
         if not used_context:
             self.cache.set(key, result)
 
-        return self._with_debug(result, best_distance, best_idx, name_idx, intents, used_context)
+        return self._with_debug(
+            result, best_distance, best_idx, name_idx, intents, used_context
+        )
 
-    # ------------------------------------------------------------------
-    # أدوات داخلية
-    # ------------------------------------------------------------------
     def _rank_services(self, found: list[dict]) -> list[tuple[int, dict]]:
         """أفضل نتيجة لكل خدمة، مرتبة من الأقرب للأبعد."""
         best: dict[int, dict] = {}
-
         for item in found:
             if not item["document"]:
                 continue
@@ -165,7 +162,6 @@ class ChatService:
             idx = record_index(metadata)
             service = self.catalog.get(idx)
 
-            # حماية: إذا اختلف اسم الخدمة بين الفهرس والملف فالفهرس قديم
             if service is None or service["name"] != metadata.get("service"):
                 if not self._stale_warned:
                     logger.error(
@@ -212,7 +208,6 @@ class ChatService:
             "answered": True,
         }
 
-
     def _ask_service(self) -> dict:
         return {
             "answer": "عن أي خدمة تسأل؟ اختر خدمة من القائمة أو اكتب اسمها.",
@@ -222,7 +217,7 @@ class ChatService:
             "mode": "clarify",
             "answered": True,
         }
-    
+
     def _clarify(self, ranked, intents, best_distance) -> dict:
         section = intents[0] if intents else "description"
         options = [
