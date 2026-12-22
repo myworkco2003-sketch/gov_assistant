@@ -300,6 +300,10 @@ knowledge/services/services-list.js
 
 ---
 
+## أدلة التشغيل والتسليم
+
+- دليل متطلبات السيرفر والتثبيت والتشغيل والإدارة والنسخ الاحتياطي: [docs/DEPLOYMENT-HANDOVER.md](docs/DEPLOYMENT-HANDOVER.md)
+
 ## روابط المشروع
 
 - Repository: https://github.com/myworkco2003-sketch/gov_assistant
