@@ -70,7 +70,6 @@ class CatalogService:
     def __init__(self):
         self.services: list[dict[str, Any]] = normalize_services(load_services())
         self._names = [normalize_ar(s["name"]) for s in self.services]
-        self._name_tokens = [name.split() for name in self._names]
         self._vocab = [
             {
                 _stem(t)
@@ -122,39 +121,10 @@ class CatalogService:
         return [key for key in SECTION_LABELS if self.render(index, key)]
 
     def match_name(self, message: str, cutoff: float = 0.85) -> tuple[int | None, float]:
-        """
-        مطابقة الاسم الرسمي أو عبارة متصلة ومميزة منه.
-        لا نقبل عبارة جزئية إذا كانت تشير إلى أكثر من خدمة.
-        """
+        """هل ذكر المستخدم اسم الخدمة كاملاً (حتى مع خطأ إملائي بسيط)؟"""
         words = normalize_ar(message).split()
-        if not words:
-            return None, 0.0
-
-        # المطابقة الحرفية لأطول عبارة من كلمتين أو أكثر داخل اسم الخدمة.
-        # هذا ليس قائمة aliases؛ بل التقاط للاسم الذي ذكره المواطن فعلياً.
-        exact_matches: list[tuple[int, int]] = []
-        max_phrase = min(len(words), max((len(name) for name in self._name_tokens), default=0))
-        for phrase_size in range(max_phrase, 1, -1):
-            phrases = {
-                tuple(words[start:start + phrase_size])
-                for start in range(len(words) - phrase_size + 1)
-            }
-            for index, name_tokens in enumerate(self._name_tokens):
-                if any(
-                    name_tokens[start:start + phrase_size] == list(phrase)
-                    for phrase in phrases
-                    for start in range(len(name_tokens) - phrase_size + 1)
-                ):
-                    exact_matches.append((phrase_size, index))
-            if exact_matches:
-                longest = max(size for size, _ in exact_matches)
-                winners = {index for size, index in exact_matches if size == longest}
-                if len(winners) == 1:
-                    return winners.pop(), 1.0
-                return None, 0.0
-
-        # الإبقاء على fuzzy matching للاسم الكامل والأخطاء الإملائية البسيطة.
         best_index, best_score = None, 0.0
+
         for i, name in enumerate(self._names):
             count = len(name.split())
             if len(name) < 4 or count > len(words):
