@@ -224,6 +224,38 @@ python -X utf8 -m scripts.eval
 - لا نغيّر عدد workers أو إعدادات Chroma أو BM25 قبل قياس baseline.
 - وثّق مواصفات الجهاز وإصدارات Python وOllama والنموذج وإصدار قاعدة المعرفة مع كل تقرير.
 
+### مشغل اختبار التحمل الموجود في المستودع
+
+أضفنا السكربت scripts/load_test.py، ويستخدم httpx غير المتزامن ولا يحتاج أداة تحميل خارجية:
+
+~~~powershell
+# حمل خفيف أولي، بأسئلة متنوعة
+python -m scripts.load_test --concurrency 1 --requests 30 --query-mode rotate
+
+# زيادة التزامن تدريجياً
+python -m scripts.load_test --concurrency 5 --requests 100 --query-mode rotate
+python -m scripts.load_test --concurrency 10 --requests 200 --query-mode rotate
+python -m scripts.load_test --concurrency 20 --requests 300 --query-mode rotate
+
+# اختبار الاستفادة من الكاش بسؤال متكرر مع 3 طلبات تسخين
+python -m scripts.load_test --concurrency 5 --requests 100 --query-mode repeated --warmup 3
+
+# حفظ التقرير بصيغة JSON
+python -m scripts.load_test --concurrency 10 --requests 200 --output load-report.json
+~~~
+
+لجولة قياس cache-miss، شغّل التطبيق في نافذة PowerShell منفصلة بعد ضبط المتغيرات **قبل تشغيل Uvicorn**:
+
+~~~powershell
+$env:CACHE_TTL_SECONDS = "0"
+$env:RATE_LIMIT_CHAT_PER_MINUTE = "0"
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+~~~
+
+لتجربة cache-hit، أعد تشغيل التطبيق مع CACHE_TTL_SECONDS بقيمة موجبة، واترك rate limit معطلاً أثناء قياس throughput. اختبر rate limit بشكل منفصل بإعداداته الطبيعية. لا تخلط بين اختبار الحد الأقصى للمعالجة واختبار سياسة تحديد الطلبات.
+
+السكربت يطبع p50/p95/p99، المتوسط، RPS، نسبة HTTP 200، توزيع رموز HTTP، وأنماط الرد. لا يضع حدود نجاح/فشل للأداء بعد؛ سنحددها بعد قياس baseline على جهازك.
+
 **ملاحظة أداء تستحق القياس:** عند أول بحث هجين، يتم تحميل corpus والمتجهات إلى الذاكرة، كما تُحسب درجات BM25 على مستندات corpus. سنقيس زمن أول طلب والطلبات التالية واستهلاك الذاكرة قبل تقرير ما إذا كانت هذه النقطة تحتاج تحسيناً.
 
 ## 8. تحديث قاعدة المعرفة
