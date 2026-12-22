@@ -33,7 +33,7 @@ class FakeRetrieval:
     def count(self):
         return len(CHUNKS)
 
-    def search(self, query_embedding, top_k):
+    def search(self, query_embedding, top_k, query_text=None):
         self.calls += 1
         return self.results[:top_k]
 
