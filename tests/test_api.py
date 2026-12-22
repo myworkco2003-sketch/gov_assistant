@@ -48,13 +48,36 @@ def test_chat_rejects_unknown_fields(client):
     assert legacy.status_code == 422
 
 
-def test_chat_returns_503_when_backend_fails(client, svc, monkeypatch):
+def test_chat_returns_503_without_leaking_backend_error_and_recovers(
+    client, svc, monkeypatch
+):
     async def boom(*args, **kwargs):
-        raise RuntimeError("ollama down")
+        raise RuntimeError("ollama down: internal-secret-detail")
 
     monkeypatch.setattr(svc.ollama, "embed", boom)
-    response = client.post("/api/chat", json={"message": "سؤال جديد تمامًا"})
-    assert response.status_code == 503
+
+    failed = client.post(
+        "/api/chat",
+        json={"message": "سؤال جديد تماماً عن تعطل الخدمة"},
+    )
+
+    assert failed.status_code == 503
+    assert "ollama down" not in failed.text
+    assert "internal-secret-detail" not in failed.text
+    assert "RuntimeError" not in failed.text
+
+    async def recovered(texts):
+        return [[0.1] * 1024 for _ in texts]
+
+    monkeypatch.setattr(svc.ollama, "embed", recovered)
+    svc.fake.results = []
+
+    recovered_response = client.post(
+        "/api/chat",
+        json={"message": "سؤال مختلف بعد عودة الخدمة"},
+    )
+
+    assert recovered_response.status_code == 200
 
 
 def test_chat_rate_limit_returns_429(client, svc, monkeypatch):
